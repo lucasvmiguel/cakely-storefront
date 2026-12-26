@@ -2,12 +2,12 @@
 import { Minus, Plus } from "lucide-react";
 import { useEffect, useState, type CSSProperties } from "react";
 import { InstagramIcon, TikTokIcon } from "~/components/icons";
-import { home, site } from "~/content/site";
+import { site } from "~/content/site";
+import { useI18n } from "~/i18n";
 import { track } from "~/lib/analytics";
 import { useCart } from "~/lib/cart";
 import { effectivePrice, type Product } from "~/lib/catalog";
 import { productImage, productSrcSet, stopSkeleton } from "~/lib/images";
-import { formatMoney } from "~/lib/money";
 import type { GoogleReviews } from "~/lib/google-reviews.server";
 
 export type HomeData = {
@@ -31,11 +31,11 @@ export function useHydrated() {
 
 export const cakeHref = (p: Product) => `/products/${p.slug}`;
 
-/** Lowest mini cake price, for "from €6.50". */
+/** Lowest mini cake price in minor units, for "from €6.50". */
 export function fromPrice(cakes: Product[]) {
   const prices = cakes.filter((c) => c.available).map(effectivePrice);
   if (!prices.length) return null;
-  return formatMoney(Math.min(...prices), cakes[0].currency);
+  return Math.min(...prices);
 }
 
 /** Square product photo from the catalog CDN. */
@@ -82,6 +82,7 @@ export function QuickAdd({
   tone?: "dark" | "light";
   className?: string;
 }) {
+  const { m } = useI18n();
   const { lines, add, setQuantity } = useCart();
   const qty = lines.find((l) => l.variantId === product.variantId)?.quantity ?? 0;
   const solid = tone === "dark" ? "bg-primary text-primary-foreground" : "bg-peach text-primary";
@@ -97,19 +98,20 @@ export function QuickAdd({
         className={`relative z-20 inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition-transform hover:scale-[1.03] active:scale-95 ${solid} ${className}`}
       >
         <Plus className="size-4" aria-hidden="true" />
-        Add<span className="sr-only"> {product.title} to basket</span>
+        {m.product.add}
+        <span className="sr-only"> {m.product.toBasket(product.title)}</span>
       </button>
     );
   }
   return (
     <div
       role="group"
-      aria-label={`${product.title} in basket`}
+      aria-label={m.product.inBasket(product.title)}
       className={`relative z-20 inline-flex h-11 items-center justify-between gap-1 rounded-full p-1 ${solid} ${className}`}
     >
       <button
         type="button"
-        aria-label={`Remove one ${product.title}`}
+        aria-label={m.product.removeOne(product.title)}
         onClick={() => setQuantity(product.variantId, qty - 1)}
         className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-white/15"
       >
@@ -120,7 +122,7 @@ export function QuickAdd({
       </span>
       <button
         type="button"
-        aria-label={`Add one more ${product.title}`}
+        aria-label={m.product.addOne(product.title)}
         onClick={() => {
           add(product.variantId);
           track.addToCart(product, 1, HOME_LIST);
@@ -190,6 +192,7 @@ export function Marquee({
 
 /** The sign-off band above the footer. */
 export function SignOff({ className = "" }: { className?: string }) {
+  const { home } = useI18n().m;
   return (
     <section aria-labelledby="signoff-title" className={`overflow-hidden bg-primary text-peach ${className}`}>
       <div className="container flex flex-col items-center gap-8 py-20 text-center md:py-28">

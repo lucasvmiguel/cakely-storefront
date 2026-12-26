@@ -2,6 +2,8 @@
 // Orders placed Monday–Wednesday can be delivered that same weekend; from
 // Thursday on, the earliest date is the following weekend.
 
+import { LOCALE_INFO, type Locale } from "~/i18n/locales";
+
 const TIME_ZONE = "Europe/Amsterdam";
 const DELIVERY_WEEKDAYS = [6, 0]; // Saturday, Sunday
 // Last day (Mon=0 … Sun=6) to order for delivery that same weekend: Wednesday.
@@ -53,8 +55,8 @@ export function isValidDeliveryDate(iso: string, now = new Date()) {
 }
 
 /** "Saturday 24 October 2026" */
-export function formatDeliveryDate(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", {
+export function formatDeliveryDate(iso: string, locale: Locale = "en") {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(LOCALE_INFO[locale].dates, {
     weekday: "long",
     day: "numeric",
     month: "long",

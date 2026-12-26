@@ -1,4 +1,5 @@
 import {
+  data,
   isRouteErrorResponse,
   useRouteLoaderData,
   Link,
@@ -18,6 +19,9 @@ import { Header } from "./components/Header";
 import { BasketBar } from "./components/BasketBar";
 import { CookieBanner, InstagramFab } from "./components/Overlays";
 import { site } from "./content/site";
+import { useI18n } from "./i18n";
+import { LOCALE_INFO, localeCookie, requestLocale, savedLocale } from "./i18n/locales";
+import { localizeProduct } from "./i18n/products.server";
 import { CartProvider } from "./lib/cart";
 import { DEFAULT_GA_MEASUREMENT_ID, DEFAULT_META_PIXEL_ID } from "./lib/config";
 import { siteUrl } from "./lib/site-url.server";
@@ -34,8 +38,11 @@ export const links: Route.LinksFunction = () => [
 
 const isProduction = process.env.NODE_ENV === "production";
 
-export async function loader() {
-  return {
+export async function loader({ request }: Route.LoaderArgs) {
+  const locale = requestLocale(request);
+  const saved = savedLocale(request.headers.get("Cookie"));
+  const body = {
+    locale,
     siteUrl: siteUrl(),
     salesChannelId: SALES_CHANNEL_ID,
     // Set to "" to turn a tracker off. The defaults only apply in production so
@@ -45,8 +52,11 @@ export async function loader() {
       gaId: process.env.GA_MEASUREMENT_ID ?? (isProduction ? DEFAULT_GA_MEASUREMENT_ID : null),
       pixelId: process.env.META_PIXEL_ID ?? (isProduction ? DEFAULT_META_PIXEL_ID : null),
     },
-    products: await getProducts(),
+    products: (await getProducts()).map((p) => localizeProduct(p, locale)),
   };
+  // Renews a chosen language's cookie on every visit. It has to come from the
+  // server: Safari forgets cookies set by scripts after a week.
+  return data(body, saved ? { headers: { "Set-Cookie": localeCookie(saved) } } : undefined);
 }
 
 /** Pages that have a machine-readable twin. */
@@ -61,10 +71,11 @@ function markdownPathFor(pathname: string) {
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
-  const data = useRouteLoaderData<typeof loader>("root");
+  const root = useRouteLoaderData<typeof loader>("root");
+  const { locale } = useI18n();
   // Every page except home uses the lavender palette (app.css).
   return (
-    <html lang="en-NL">
+    <html lang={LOCALE_INFO[locale].htmlLang}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -82,7 +93,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           <InstagramFab />
           <CookieBanner />
           <BasketBar />
-          {data && <Analytics gaId={data.analytics.gaId || null} pixelId={data.analytics.pixelId || null} />}
+          {root && <Analytics gaId={root.analytics.gaId || null} pixelId={root.analytics.pixelId || null} />}
         </CartProvider>
         <ScrollRestoration />
         <Scripts />
@@ -96,20 +107,19 @@ export default function App() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
+  const { m } = useI18n();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
-  let details = notFound
-    ? "Sorry, we couldn't find the page you're looking for. Please check the URL or navigate back home."
-    : "Something went wrong on our side. Please try again in a moment.";
+  let details = notFound ? m.errorPage.notFound : m.errorPage.error;
   if (!notFound && import.meta.env.DEV && error instanceof Error) details = error.message;
 
   return (
     <section className="container flex flex-col items-center gap-6 py-24 text-center">
-      <title>{notFound ? "Page not found | Cakely" : "Error | Cakely"}</title>
+      <title>{`${notFound ? m.errorPage.notFoundTitle : m.errorPage.errorTitle} | Cakely`}</title>
       <meta name="robots" content="noindex" />
-      <h1 className="text-4xl font-bold">{notFound ? "Page not found" : "Oops!"}</h1>
+      <h1 className="text-4xl font-bold">{notFound ? m.errorPage.notFoundTitle : m.errorPage.errorHeading}</h1>
       <p className="max-w-xl text-muted-foreground lg:text-lg">{details}</p>
       <Link to="/" className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-        Go to homepage
+        {m.errorPage.home}
       </Link>
     </section>
   );

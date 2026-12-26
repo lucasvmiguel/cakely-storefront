@@ -8,16 +8,16 @@ import { Hero } from "~/components/home/Hero";
 import { HowItWorks } from "~/components/home/HowItWorks";
 import { HOME_LIST, SignOff } from "~/components/home/kit";
 import { TiltedTicker } from "~/components/home/TiltedTicker";
-import { home, site } from "~/content/site";
+import { i18nFrom, useI18n } from "~/i18n";
+import { requestLocale } from "~/i18n/locales";
 import { track } from "~/lib/analytics";
 import { effectivePrice, type Product } from "~/lib/catalog";
 import { loadHomeData } from "~/lib/home-data.server";
-import { formatMoney } from "~/lib/money";
 import { useRootData } from "~/lib/root-data";
 import { organizationLd, pageMeta, siteUrlFrom, websiteLd } from "~/lib/seo";
 
-export function loader() {
-  return loadHomeData();
+export function loader({ request }: Route.LoaderArgs) {
+  return loadHomeData(requestLocale(request));
 }
 
 // The header turns transparent over the purple hero and floats once scrolled
@@ -25,11 +25,13 @@ export function loader() {
 export const handle = { heroTone: "dark" as HeroTone };
 
 export function meta({ matches }: Route.MetaArgs) {
+  const { locale, m } = i18nFrom(matches);
   const siteUrl = siteUrlFrom(matches);
   return pageMeta({
     siteUrl,
-    title: "Cakely | Handmade cakes in Amsterdam",
-    description: site.description,
+    locale,
+    title: m.meta.home,
+    description: m.site.description,
     path: "/",
     markdownPath: "/home.md",
     jsonLd: [organizationLd(siteUrl), websiteLd(siteUrl)],
@@ -37,12 +39,13 @@ export function meta({ matches }: Route.MetaArgs) {
 }
 
 export default function Home({ loaderData }: Route.ComponentProps) {
+  const { m, money } = useI18n();
   const { cakeIds, birthdayId, wallIds, reviews, firstDelivery } = loaderData;
   const products = useRootData()?.products ?? [];
   const cakes = cakeIds.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p);
   const birthday = products.find((p) => p.id === birthdayId) ?? null;
   const wall = wallIds.map((id) => products.find((p) => p.id === id)).filter((p): p is Product => !!p);
-  const birthdayPrice = birthday ? formatMoney(effectivePrice(birthday), birthday.currency) : null;
+  const birthdayPrice = birthday ? money(effectivePrice(birthday), birthday.currency) : null;
 
   useEffect(() => {
     track.viewItemList(HOME_LIST, cakes);
@@ -52,7 +55,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   return (
     <>
       <Hero cakes={cakes} birthday={birthday} wall={wall} />
-      <TiltedTicker below="var(--color-peach)" overlap duration="60s" items={home.ticker(birthdayPrice)} />
+      <TiltedTicker below="var(--color-peach)" overlap duration="60s" items={m.home.ticker(birthdayPrice)} />
 
       <FlavourCarousel cakes={cakes} birthday={birthday} partyHref="#build" />
 

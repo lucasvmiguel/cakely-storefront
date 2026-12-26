@@ -4,11 +4,10 @@
 import { ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
 import { Link } from "react-router";
-import { home } from "~/content/site";
+import { useI18n } from "~/i18n";
 import { track } from "~/lib/analytics";
 import { effectivePrice, type Product } from "~/lib/catalog";
 import { productImage, stopSkeleton } from "~/lib/images";
-import { formatMoney } from "~/lib/money";
 import { cakeHref, fromPrice, HOME_LIST, useHydrated, WordCycle, type HomeData } from "./kit";
 
 // The rolling rows need their items twice (or more) to loop seamlessly. The
@@ -108,6 +107,8 @@ function JarRow({ items, reverse = false, duration }: { items: Product[]; revers
 }
 
 export function Hero({ cakes, birthday, wall }: Pick<HomeData, "cakes" | "birthday"> & { wall: Product[] }) {
+  const { m, money } = useI18n();
+  const { home } = m;
   const hydrated = useHydrated();
   const from = fromPrice(cakes);
   // Every mini cake, sold-out ones included; no Birthday Special.
@@ -127,7 +128,7 @@ export function Hero({ cakes, birthday, wall }: Pick<HomeData, "cakes" | "birthd
             <span className="rise-in block text-lavender/90" style={{ "--i": 2 } as CSSProperties}>
               {home.headline[1]}
             </span>
-            <span className="sr-only"> Premium mini cakes, delivered in Amsterdam.</span>
+            <span className="sr-only"> {home.headlineNote}</span>
           </h1>
           <p className="rise-in text-lg text-lavender md:text-xl" style={{ "--i": 3 } as CSSProperties}>
             {home.plan.lead}{" "}
@@ -135,7 +136,8 @@ export function Hero({ cakes, birthday, wall }: Pick<HomeData, "cakes" | "birthd
           </p>
           <div className="rise-in flex flex-wrap gap-3" style={{ "--i": 4 } as CSSProperties}>
             <a href="#flavours" className="group inline-flex h-13 items-center gap-2 rounded-full bg-peach px-7 font-bold text-primary transition-transform hover:scale-[1.03]">
-              See the cakes{from && <span className="font-medium opacity-80">· from {from}</span>}
+              {home.seeCakes}
+              {from != null && <span className="font-medium opacity-80">· {home.from(money(from, cakes[0].currency))}</span>}
               <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
             </a>
             {birthday && (
@@ -144,7 +146,7 @@ export function Hero({ cakes, birthday, wall }: Pick<HomeData, "cakes" | "birthd
                 prefetch="intent"
                 className="inline-flex h-13 items-center gap-2 rounded-full border-2 border-peach/40 px-6 font-semibold transition-colors hover:border-peach hover:bg-peach/10"
               >
-                🎉 Birthday Special · {formatMoney(effectivePrice(birthday), birthday.currency)}
+                🎉 {home.birthday.eyebrow} · {money(effectivePrice(birthday), birthday.currency)}
               </Link>
             )}
           </div>
@@ -173,7 +175,7 @@ export function Hero({ cakes, birthday, wall }: Pick<HomeData, "cakes" | "birthd
       <div
         className="rise-in pb-10 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)] lg:hidden"
         style={{ "--i": 4 } as CSSProperties}
-        aria-label="All our cakes"
+        aria-label={home.allCakes}
         role="region"
       >
         <JarRow items={rolling} duration={`${Math.max(24, rolling.length * 7)}s`} />

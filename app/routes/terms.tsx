@@ -1,13 +1,16 @@
 import type { Route } from "./+types/terms";
 import { PolicyPage, policyMeta } from "~/components/PolicyPage";
-import { policies } from "~/content/policies";
+import { getPolicy } from "~/content/policies.server";
+import { requestLocale } from "~/i18n/locales";
 
-const policy = policies["terms"];
-
-export function meta({ matches }: Route.MetaArgs) {
-  return policyMeta(policy, matches);
+export function loader({ request }: Route.LoaderArgs) {
+  return getPolicy("terms", requestLocale(request));
 }
 
-export default function Terms() {
-  return <PolicyPage policy={policy} />;
+export function meta({ matches, loaderData }: Route.MetaArgs) {
+  return loaderData ? policyMeta(loaderData, matches) : [];
+}
+
+export default function Terms({ loaderData }: Route.ComponentProps) {
+  return <PolicyPage policy={loaderData} />;
 }

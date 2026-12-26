@@ -2,6 +2,8 @@
 // Needs GOOGLE_PLACES_API_KEY and GOOGLE_PLACE_ID; without them (or if Google
 // is unreachable) this returns null and the homepage leaves the section out.
 
+import type { Locale } from "~/i18n/locales";
+
 export type GoogleReview = {
   author: string;
   authorUrl: string | null;
@@ -35,11 +37,12 @@ const API_KEY = process.env.GOOGLE_PLACES_API_KEY;
 const PLACE_ID = process.env.GOOGLE_PLACE_ID;
 const CACHE_TTL_MS = Number(process.env.GOOGLE_REVIEWS_CACHE_SECONDS ?? 21600) * 1000;
 
-let cache: { at: number; data: GoogleReviews | null } | null = null;
-let inflight: Promise<GoogleReviews | null> | null = null;
+// One copy per language: Google translates the reviews and their dates.
+const cache = new Map<Locale, { at: number; data: GoogleReviews | null }>();
+const inflight = new Map<Locale, Promise<GoogleReviews | null>>();
 
-async function fetchReviews(): Promise<GoogleReviews | null> {
-  const res = await fetch(`https://places.googleapis.com/v1/places/${PLACE_ID}?languageCode=en`, {
+async function fetchReviews(locale: Locale): Promise<GoogleReviews | null> {
+  const res = await fetch(`https://places.googleapis.com/v1/places/${PLACE_ID}?languageCode=${locale}`, {
     headers: {
       "X-Goog-Api-Key": API_KEY!,
       "X-Goog-FieldMask": "rating,userRatingCount,googleMapsUri,reviews",
@@ -68,29 +71,33 @@ async function fetchReviews(): Promise<GoogleReviews | null> {
   };
 }
 
-function refresh() {
-  inflight ??= fetchReviews()
+function refresh(locale: Locale) {
+  const running = inflight.get(locale);
+  if (running) return running;
+  const request = fetchReviews(locale)
     .catch((error) => {
       console.error(error);
-      return cache?.data ?? null;
+      return cache.get(locale)?.data ?? null;
     })
     .then((data) => {
-      cache = { at: Date.now(), data };
+      cache.set(locale, { at: Date.now(), data });
       return data;
     })
     .finally(() => {
-      inflight = null;
+      inflight.delete(locale);
     });
-  return inflight;
+  inflight.set(locale, request);
+  return request;
 }
 
 /**
  * Rating, review count and up to 5 reviews, cached in memory the same way as
  * the catalog: stale copies are served while a fresh one loads.
  */
-export async function getGoogleReviews(): Promise<GoogleReviews | null> {
+export async function getGoogleReviews(locale: Locale): Promise<GoogleReviews | null> {
   if (!API_KEY || !PLACE_ID) return null;
-  if (!cache) return refresh();
-  if (Date.now() - cache.at >= CACHE_TTL_MS) void refresh();
-  return cache.data;
+  const cached = cache.get(locale);
+  if (!cached) return refresh(locale);
+  if (Date.now() - cached.at >= CACHE_TTL_MS) void refresh(locale);
+  return cached.data;
 }

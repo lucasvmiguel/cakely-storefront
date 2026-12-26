@@ -1,16 +1,20 @@
 import { ChevronDown, Mail, Phone, Search } from "lucide-react";
 import { useState } from "react";
 import type { Route } from "./+types/faq";
-import { faq } from "~/content/faq";
+import { faqs } from "~/content/faq";
+import { i18nFrom, useI18n } from "~/i18n";
 import { site } from "~/content/site";
 import { breadcrumbLd, pageMeta, siteUrlFrom } from "~/lib/seo";
 
 export function meta({ matches }: Route.MetaArgs) {
+  const { locale, m } = i18nFrom(matches);
+  const faq = faqs[locale];
   const siteUrl = siteUrlFrom(matches);
   return pageMeta({
     siteUrl,
-    title: "Frequently Asked Questions | Cakely",
-    description: "Answers about Cakely deliveries in Amsterdam, payment, allergens and delivery times.",
+    locale,
+    title: `${m.meta.faq} | Cakely`,
+    description: m.meta.faqDescription,
     path: "/faq",
     markdownPath: "/faq.md",
     jsonLd: [
@@ -24,14 +28,16 @@ export function meta({ matches }: Route.MetaArgs) {
         })),
       },
       breadcrumbLd(siteUrl, [
-        { name: "Home", path: "/" },
-        { name: "FAQ", path: "/faq" },
+        { name: m.nav.home, path: "/" },
+        { name: m.nav.faq, path: "/faq" },
       ]),
     ],
   });
 }
 
 export default function Faq() {
+  const { locale, m } = useI18n();
+  const faq = faqs[locale];
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const items = faq.items.filter((i) => !needle || `${i.q} ${i.a}`.toLowerCase().includes(needle));
@@ -49,8 +55,8 @@ export default function Faq() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search for answers..."
-          aria-label="Search for answers"
+          placeholder={m.faq.searchPlaceholder}
+          aria-label={m.faq.searchLabel}
           className="h-10 w-full rounded-md border bg-background pl-9 pr-3 text-sm outline-none focus:ring-2 focus:ring-primary/30"
         />
       </div>
@@ -66,18 +72,18 @@ export default function Faq() {
             <p className="pb-4 text-muted-foreground">{i.a}</p>
           </details>
         ))}
-        {!items.length && <p className="py-6 text-center text-muted-foreground">No answers match “{query}”.</p>}
+        {!items.length && <p className="py-6 text-center text-muted-foreground">{m.faq.none(query)}</p>}
       </div>
 
       <div className="mt-12 rounded-xl border p-8 text-center">
-        <h2 className="text-xl font-semibold">Still need help?</h2>
-        <p className="mt-1 text-muted-foreground">Our support team is here for you.</p>
+        <h2 className="text-xl font-semibold">{m.faq.stillNeedHelp}</h2>
+        <p className="mt-1 text-muted-foreground">{m.faq.team}</p>
         <div className="mt-5 flex flex-wrap justify-center gap-3">
           <a href={`mailto:${site.email}`} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground hover:bg-primary/90">
-            <Mail className="size-4" /> Email Us
+            <Mail className="size-4" /> {m.footer.email}
           </a>
           <a href={site.phoneHref} className="inline-flex h-9 items-center gap-2 rounded-md border px-4 text-sm font-medium hover:bg-muted">
-            <Phone className="size-4" /> Call Us
+            <Phone className="size-4" /> {m.footer.call}
           </a>
         </div>
       </div>

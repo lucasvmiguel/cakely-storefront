@@ -4,10 +4,9 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
-import { home } from "~/content/site";
+import { useI18n } from "~/i18n";
 import { track } from "~/lib/analytics";
 import { effectivePrice, htmlToText } from "~/lib/catalog";
-import { formatMoney } from "~/lib/money";
 import { CakePhoto, cakeHref, HOME_LIST, QuickAdd, type HomeData } from "./kit";
 
 const panelTones = [
@@ -63,7 +62,9 @@ const arrow =
   "absolute top-1/2 z-10 hidden size-14 -translate-y-1/2 items-center justify-center rounded-full bg-primary text-peach shadow-xl shadow-primary/30 transition-[transform,opacity] hover:scale-110 disabled:pointer-events-none disabled:opacity-0 md:flex";
 
 export function FlavourCarousel({ cakes, birthday, partyHref = "#build" }: Pick<HomeData, "cakes" | "birthday"> & { partyHref?: string }) {
-  const bdayPrice = birthday ? formatMoney(effectivePrice(birthday), birthday.currency) : null;
+  const { m, money } = useI18n();
+  const { home } = m;
+  const bdayPrice = birthday ? money(effectivePrice(birthday), birthday.currency) : "";
   const panels = cakes.length + (birthday ? 1 : 0);
   const { ref, go, atStart, atEnd } = useCarousel();
 
@@ -75,14 +76,14 @@ export function FlavourCarousel({ cakes, birthday, partyHref = "#build" }: Pick<
           {home.flavours.title}
         </h2>
         <p className="mt-1 text-primary/70" aria-hidden="true">
-          Swipe to see them all →
+          {home.flavours.swipe}
         </p>
       </div>
       <div className="relative">
         <ul
           ref={ref}
           tabIndex={0}
-          aria-label="Our cakes"
+          aria-label={home.flavours.list}
           className="snap-row pb-12 pt-2 outline-none focus-visible:ring-4 focus-visible:ring-primary/30 lg:p-0"
         >
           {cakes.map((cake, i) => {
@@ -107,7 +108,7 @@ export function FlavourCarousel({ cakes, birthday, partyHref = "#build" }: Pick<
                       <p className="line-clamp-3 max-w-md text-lg opacity-80">{cake.subtitle || htmlToText(cake.descriptionHtml)}</p>
                     )}
                     <div className="flex items-center gap-4">
-                      <span className="text-3xl font-bold">{formatMoney(effectivePrice(cake), cake.currency)}</span>
+                      <span className="text-3xl font-bold">{money(effectivePrice(cake), cake.currency)}</span>
                       <QuickAdd product={cake} tone={t.tone} className="min-w-32" />
                     </div>
                   </div>
@@ -121,22 +122,22 @@ export function FlavourCarousel({ cakes, birthday, partyHref = "#build" }: Pick<
               <div className="flex min-h-[34rem] w-[88vw] items-center rounded-[2rem] border-2 border-primary bg-primary text-peach shadow-lg shadow-primary/10 md:w-[78vw] lg:h-[min(80svh,46rem)] lg:w-[76vw] lg:rounded-none lg:border-0 lg:shadow-none">
               <div className="flex w-full flex-col items-start gap-5 px-6 py-12 md:px-14">
                 <span className="text-sm font-semibold uppercase tracking-[0.25em] text-lavender">
-                  {String(panels).padStart(2, "0")} / {String(panels).padStart(2, "0")} · or all of them
+                  {String(panels).padStart(2, "0")} / {String(panels).padStart(2, "0")} · {home.flavours.orAll}
                 </span>
-                <h3 className="text-[clamp(2.5rem,6vw,6rem)] font-bold leading-[0.9] tracking-[-0.045em]">Can't choose? Get ten.</h3>
-                <p className="max-w-md text-lg text-lavender">The Birthday Special: 10 mini cakes, mixed flavours, {bdayPrice}.</p>
+                <h3 className="text-[clamp(2.5rem,6vw,6rem)] font-bold leading-[0.9] tracking-[-0.045em]">{home.flavours.cantChoose}</h3>
+                <p className="max-w-md text-lg text-lavender">{home.flavours.birthday(bdayPrice)}</p>
                 <a href={partyHref} className="inline-flex h-12 items-center gap-2 rounded-full bg-peach px-6 font-bold text-primary">
-                  See the party box <ArrowRight className="size-4" aria-hidden="true" />
+                  {home.flavours.seeBox} <ArrowRight className="size-4" aria-hidden="true" />
                 </a>
               </div>
               </div>
             </li>
           )}
         </ul>
-        <button type="button" aria-label="Previous cake" disabled={atStart} onClick={() => go(-1)} className={`${arrow} left-6`}>
+        <button type="button" aria-label={home.flavours.previous} disabled={atStart} onClick={() => go(-1)} className={`${arrow} left-6`}>
           <ArrowLeft className="size-6" aria-hidden="true" />
         </button>
-        <button type="button" aria-label="Next cake" disabled={atEnd} onClick={() => go(1)} className={`${arrow} right-6`}>
+        <button type="button" aria-label={home.flavours.next} disabled={atEnd} onClick={() => go(1)} className={`${arrow} right-6`}>
           <ArrowRight className="size-6" aria-hidden="true" />
         </button>
       </div>

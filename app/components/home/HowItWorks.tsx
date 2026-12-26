@@ -2,7 +2,8 @@
 // scroll, each with a small picture (the jars, the next delivery weekend,
 // the delivery ticket).
 import { ArrowRight, Bike, CalendarDays, Check, MapPin, Plus } from "lucide-react";
-import { home } from "~/content/site";
+import { useI18n } from "~/i18n";
+import { LOCALE_INFO } from "~/i18n/locales";
 import type { Product } from "~/lib/catalog";
 import { productImage } from "~/lib/images";
 
@@ -10,6 +11,9 @@ const stepColors = ["bg-peach text-primary", "bg-lavender text-primary", "bg-pri
 
 /** The picture on each step card. */
 function StepVisual({ step, cakes, firstDelivery }: { step: number; cakes: Product[]; firstDelivery?: string }) {
+  const { locale, m } = useI18n();
+  const { howTo } = m.home;
+  const dates = LOCALE_INFO[locale].dates;
   if (step === 0) {
     const three = cakes.slice(0, 3);
     if (!three.length) return null;
@@ -34,14 +38,11 @@ function StepVisual({ step, cakes, firstDelivery }: { step: number; cakes: Produ
     const sat = firstDelivery ? new Date(`${firstDelivery}T00:00:00Z`) : null;
     const days = sat
       ? [sat, new Date(sat.getTime() + 86_400_000)].map((d) => ({
-          day: d.toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" }),
-          date: d.toLocaleDateString("en-GB", { day: "numeric", timeZone: "UTC" }),
-          month: d.toLocaleDateString("en-GB", { month: "short", timeZone: "UTC" }),
+          day: d.toLocaleDateString(dates, { weekday: "short", timeZone: "UTC" }),
+          date: d.toLocaleDateString(dates, { day: "numeric", timeZone: "UTC" }),
+          month: d.toLocaleDateString(dates, { month: "short", timeZone: "UTC" }),
         }))
-      : [
-          { day: "Sat", date: "", month: "" },
-          { day: "Sun", date: "", month: "" },
-        ];
+      : howTo.weekend.map((day) => ({ day, date: "", month: "" }));
     return (
       <div className="flex flex-col items-center gap-2" aria-hidden="true">
         <div className="flex gap-2 md:gap-3">
@@ -61,14 +62,14 @@ function StepVisual({ step, cakes, firstDelivery }: { step: number; cakes: Produ
             </span>
           ))}
         </div>
-        {firstDelivery && <span className="hidden text-xs font-semibold uppercase tracking-widest opacity-90 md:block">Next free weekend</span>}
+        {firstDelivery && <span className="hidden text-xs font-semibold uppercase tracking-widest opacity-90 md:block">{howTo.nextWeekend}</span>}
       </div>
     );
   }
   // A delivery ticket in the calendar's style: Cakely → your door.
   return (
     <div className="relative rotate-3 rounded-2xl bg-background p-3 text-primary shadow-lg md:p-4" aria-hidden="true">
-      <span className="text-[0.65rem] font-bold uppercase tracking-widest text-plum md:text-xs">Out for delivery</span>
+      <span className="text-[0.65rem] font-bold uppercase tracking-widest text-plum md:text-xs">{howTo.outForDelivery}</span>
       <div className="mt-2 flex items-center gap-2">
         <span className="size-2.5 shrink-0 rounded-full bg-primary md:size-3" />
         <span className="h-0 w-14 border-t-2 border-dashed border-primary/40 md:w-24" />
@@ -78,7 +79,7 @@ function StepVisual({ step, cakes, firstDelivery }: { step: number; cakes: Produ
       </div>
       <div className="mt-1 flex justify-between text-[0.65rem] font-semibold md:text-xs">
         <span>Cakely</span>
-        <span>Your door</span>
+        <span>{howTo.yourDoor}</span>
       </div>
       <span className="float absolute -left-3 -top-4 flex size-9 items-center justify-center rounded-full bg-peach text-primary shadow-md md:-left-4 md:-top-5 md:size-11">
         <Bike className="size-5 md:size-6" />
@@ -97,14 +98,15 @@ export function HowItWorks({
   cakes?: Product[];
   firstDelivery?: string;
 }) {
+  const { howTo } = useI18n().m.home;
   return (
     <section aria-labelledby="how-title" className="bg-background pb-20 md:pb-28">
       <div className="container max-w-5xl">
         <h2 id="how-title" className="reveal mb-10 text-center text-4xl font-bold tracking-tight md:text-6xl">
-          {home.howTo.title}
+          {howTo.title}
         </h2>
         <ol className="flex flex-col gap-6">
-          {home.howTo.steps.map((s, i) => (
+          {howTo.steps.map((s, i) => (
             <li
               key={s.title}
               className={`sticky grid min-h-64 grid-cols-[auto_1fr] items-center gap-x-4 gap-y-6 rounded-[2rem] p-7 shadow-[0_-8px_30px_rgba(42,20,88,0.08)] md:min-h-72 md:grid-cols-[auto_1fr_auto] md:gap-10 md:p-12 ${stepColors[i]}`}
@@ -115,7 +117,7 @@ export function HowItWorks({
               </span>
               <div className="col-span-2 row-start-2 max-w-sm md:col-span-1 md:col-start-2 md:row-start-1">
                 <h3 className="mb-2 text-2xl font-bold md:text-3xl">
-                  <span className="sr-only">Step {i + 1}: </span>
+                  <span className="sr-only">{howTo.step(i + 1)}</span>
                   {s.title}
                 </h3>
                 <p className="opacity-80">{s.body}</p>
@@ -128,7 +130,7 @@ export function HowItWorks({
         </ol>
         <div className="reveal mt-12 flex justify-center">
           <a href={ctaHref} className="inline-flex h-14 items-center gap-2 rounded-full bg-primary px-8 text-lg font-bold text-primary-foreground transition-transform hover:scale-[1.04]">
-            Start my order <ArrowRight className="size-5" aria-hidden="true" />
+            {howTo.start} <ArrowRight className="size-5" aria-hidden="true" />
           </a>
         </div>
       </div>

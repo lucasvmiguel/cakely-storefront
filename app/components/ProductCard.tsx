@@ -1,18 +1,19 @@
 import { ShoppingCart } from "lucide-react";
 import { Link } from "react-router";
+import { useI18n } from "~/i18n";
 import { effectivePrice, type Product } from "~/lib/catalog";
 import { track } from "~/lib/analytics";
 import { useCart } from "~/lib/cart";
 import { productImage, productSrcSet, stopSkeleton } from "~/lib/images";
-import { formatMoney } from "~/lib/money";
 
 export function Price({ product, className = "" }: { product: Product; className?: string }) {
+  const { money } = useI18n();
   const price = effectivePrice(product);
   return (
     <span className={className}>
-      {formatMoney(price, product.currency)}
+      {money(price, product.currency)}
       {product.salePrice != null && (
-        <s className="ml-2 text-sm font-normal text-muted-foreground">{formatMoney(product.price, product.currency)}</s>
+        <s className="ml-2 text-sm font-normal text-muted-foreground">{money(product.price, product.currency)}</s>
       )}
     </span>
   );
@@ -30,6 +31,7 @@ export function AddToBasketButton({
   /** The product list this button sits in, for analytics. */
   listName?: string;
 }) {
+  const { m } = useI18n();
   const { add } = useCart();
   return (
     <button
@@ -44,7 +46,7 @@ export function AddToBasketButton({
       } ${className}`}
     >
       <ShoppingCart className="size-4" />
-      {product.available ? "Add to Basket" : "Sold out"}
+      {product.available ? m.product.addToBasket : m.product.soldOut}
     </button>
   );
 }
@@ -59,6 +61,7 @@ export function ProductCard({
   listName: string;
   priority?: boolean;
 }) {
+  const { m, money } = useI18n();
   return (
     <div className="group relative flex h-full flex-col rounded-[2rem] bg-peach p-3 transition-shadow hover:shadow-xl hover:shadow-primary/10">
       <Link
@@ -87,7 +90,7 @@ export function ProductCard({
         <div className="mt-auto pt-2">
           <Price product={product} className="text-lg font-bold" />
           {product.pricePerKg && (
-            <p className="text-xs text-primary/75">({formatMoney(product.pricePerKg, product.currency)} per kg)</p>
+            <p className="text-xs text-primary/75">({money(product.pricePerKg, product.currency)} {m.product.perKg})</p>
           )}
         </div>
       </div>

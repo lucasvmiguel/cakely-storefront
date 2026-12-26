@@ -4,13 +4,12 @@
 import { Minus, PartyPopper, Plus, Shuffle } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Link } from "react-router";
-import { home } from "~/content/site";
+import { useI18n } from "~/i18n";
 import { track } from "~/lib/analytics";
 import { BIRTHDAY_SIZE, useBirthdayMixes, type Mix } from "~/lib/birthday-mix";
 import { MAX_QTY, useCart } from "~/lib/cart";
 import { effectivePrice, type Product } from "~/lib/catalog";
 import { productImage } from "~/lib/images";
-import { formatMoney } from "~/lib/money";
 import { CakePhoto, cakeHref, HOME_LIST, type HomeData } from "./kit";
 
 function shuffle<T>(items: T[]) {
@@ -54,6 +53,8 @@ function Slots({ jars, size = "lg" }: { jars: Product[]; size?: "sm" | "lg" }) {
 }
 
 export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "birthday">) {
+  const { m, money } = useI18n();
+  const t = m.home.birthday;
   const { lines, add } = useCart();
   const [mixes, saveMixes] = useBirthdayMixes();
   // Variant ids in the order they were picked, so jars fill the box in turn.
@@ -71,7 +72,7 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
   const count = picks.length;
   const left = BIRTHDAY_SIZE - count;
   const jars = picks.map((id) => cakes.find((c) => c.variantId === id)).filter((c): c is Product => !!c);
-  const price = formatMoney(effectivePrice(birthday), birthday.currency);
+  const price = money(effectivePrice(birthday), birthday.currency);
   const inBasket = lines.find((l) => l.variantId === birthday.variantId)?.quantity ?? 0;
   // The basket holds at most MAX_QTY of a cake; past that a box can't be added.
   const basketFull = inBasket >= MAX_QTY;
@@ -122,21 +123,21 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
       <div className="container grid max-w-7xl gap-10 pb-20 pt-10 md:pt-16 lg:grid-cols-[1.35fr_1fr] lg:gap-14">
         <div>
           <p className="reveal mb-4 inline-flex items-center gap-2 rounded-full bg-primary px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-peach">
-            <PartyPopper className="size-4" aria-hidden="true" /> {home.birthday.eyebrow}<span className="hidden sm:inline"> · our best seller</span>
+            <PartyPopper className="size-4" aria-hidden="true" /> {t.eyebrow}<span className="hidden sm:inline"> · {t.bestSeller}</span>
           </p>
           <h2 id="party-title" className="reveal mb-4 text-[clamp(2.5rem,6vw,5rem)] font-bold leading-[0.95] tracking-[-0.045em]">
-            {home.birthday.title[0]}
+            {t.title[0]}
             <br />
-            <span className="text-plum">{home.birthday.title[1]}</span>
+            <span className="text-plum">{t.title[1]}</span>
           </h2>
           <p className="reveal mb-6 max-w-lg text-lg text-primary/80">
-            {home.birthday.body(price)}
+            {t.body(price)}
           </p>
 
           <p className="mb-3 text-sm font-semibold text-plum" aria-hidden="true">
-            {count} / {BIRTHDAY_SIZE} picked
+            {count} / {BIRTHDAY_SIZE} {t.picked}
           </p>
-          <ul className="flex flex-col gap-3" aria-label="Flavours for your birthday box">
+          <ul className="flex flex-col gap-3" aria-label={t.flavoursLabel}>
             {cakes.map((cake) => {
               const n = mix[cake.variantId] ?? 0;
               return (
@@ -150,12 +151,12 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
                         {cake.title}
                       </Link>
                     </h3>
-                    <p className="text-sm text-primary/75">{n > 0 ? `${n} in your box` : "Not in your box yet"}</p>
+                    <p className="text-sm text-primary/75">{n > 0 ? t.inBox(n) : t.notInBox}</p>
                   </div>
-                  <div role="group" aria-label={`${cake.title} in your birthday box`} className="flex items-center gap-1 rounded-full bg-lavender p-1">
+                  <div role="group" aria-label={t.cakeInBox(cake.title)} className="flex items-center gap-1 rounded-full bg-lavender p-1">
                     <button
                       type="button"
-                      aria-label={`One less ${cake.title}`}
+                      aria-label={t.less(cake.title)}
                       disabled={n === 0}
                       onClick={() => change(cake, -1)}
                       className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-background disabled:opacity-30"
@@ -165,7 +166,7 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
                     <span className="min-w-6 text-center font-bold tabular-nums">{n}</span>
                     <button
                       type="button"
-                      aria-label={`One more ${cake.title}`}
+                      aria-label={t.more(cake.title)}
                       disabled={left === 0}
                       onClick={() => change(cake, 1)}
                       className="flex size-9 items-center justify-center rounded-full bg-primary text-peach transition-transform hover:scale-105 disabled:opacity-30"
@@ -179,10 +180,10 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
           </ul>
         </div>
 
-        <aside aria-label="Your birthday box">
+        <aside aria-label={t.yourBox}>
           <div className="rounded-[2rem] bg-primary p-5 text-peach shadow-2xl shadow-primary/25 md:p-6 lg:sticky lg:top-24">
             <div className="mb-4 flex items-baseline justify-between gap-2">
-              <h3 className="text-xl font-bold">Your birthday box</h3>
+              <h3 className="text-xl font-bold">{t.yourBox}</h3>
               <span className="text-sm text-lavender" aria-live="polite">
                 {count} / {BIRTHDAY_SIZE}
               </span>
@@ -194,11 +195,11 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
                 onClick={surprise}
                 className="inline-flex h-10 items-center gap-2 rounded-full bg-peach/15 px-4 text-sm font-semibold transition-colors hover:bg-peach/25"
               >
-                <Shuffle className="size-4" aria-hidden="true" /> Surprise me
+                <Shuffle className="size-4" aria-hidden="true" /> {t.surprise}
               </button>
               {count > 0 && (
                 <button type="button" onClick={startOver} className="inline-flex h-10 items-center rounded-full px-4 text-sm font-semibold text-lavender hover:text-peach">
-                  Start over
+                  {t.startOver}
                 </button>
               )}
             </div>
@@ -207,7 +208,7 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
                 <span className="text-2xl font-bold">{price}</span>
               </div>
               <p className="mb-4 min-h-5 text-sm text-lavender" aria-live="polite">
-                {left === BIRTHDAY_SIZE ? "" : left > 0 ? `${left} more to go.` : "Your box is full. Ready for the party!"}
+                {left === BIRTHDAY_SIZE ? "" : left > 0 ? t.toGo(left) : t.full}
               </p>
               <button
                 type="button"
@@ -215,7 +216,7 @@ export function BirthdayBuilder({ cakes, birthday }: Pick<HomeData, "cakes" | "b
                 onClick={addBox}
                 className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-peach font-bold text-primary transition-transform enabled:hover:scale-[1.02] disabled:opacity-40"
               >
-                <Plus className="size-4" aria-hidden="true" /> Add birthday box · {price}
+                <Plus className="size-4" aria-hidden="true" /> {t.add} · {price}
               </button>
             </div>
 

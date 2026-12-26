@@ -1,14 +1,8 @@
 import { Clock, FileText, Mail, MapPin, Phone } from "lucide-react";
 import { Link } from "react-router";
-import { footerPages, site } from "~/content/site";
+import { useI18n } from "~/i18n";
+import { site } from "~/content/site";
 import { InstagramIcon, TikTokIcon, WhatsAppIcon } from "./icons";
-
-const tiles = [
-  { icon: Clock, title: "Customer Support", value: site.supportHours },
-  { icon: Mail, title: "Email Us", value: site.email, href: `mailto:${site.email}` },
-  { icon: Phone, title: "Call Us", value: site.phone, href: site.phoneHref },
-  { icon: MapPin, title: "We deliver in", value: site.address.display },
-];
 
 const socials = [
   { label: "Instagram", href: site.socials.instagram, Icon: InstagramIcon },
@@ -17,6 +11,20 @@ const socials = [
 ];
 
 export function Footer({ markdownPath }: { markdownPath: string | null }) {
+  const { m } = useI18n();
+  const tiles = [
+    { icon: Clock, title: m.footer.support, value: m.site.supportHours },
+    { icon: Mail, title: m.footer.email, value: site.email, href: `mailto:${site.email}` },
+    { icon: Phone, title: m.footer.call, value: site.phone, href: site.phoneHref },
+    { icon: MapPin, title: m.footer.deliverIn, value: m.site.address },
+  ];
+  const pages = [
+    { label: m.nav.home, href: "/" },
+    { label: m.nav.returnPolicy, href: "/return-policy" },
+    { label: m.nav.faq, href: "/faq" },
+    { label: m.nav.terms, href: "/terms" },
+    { label: m.nav.privacy, href: "/privacy" },
+  ];
   return (
     <>
       {/* Violet: the navbar's purple, lighter. */}
@@ -45,11 +53,11 @@ export function Footer({ markdownPath }: { markdownPath: string | null }) {
           <div className="grid gap-8 lg:grid-cols-[1.3fr_1fr] lg:items-end">
             <div className="space-y-3">
               <p className="font-display text-5xl uppercase leading-none">{site.name}</p>
-              <p className="max-w-md text-peach/90">{site.description}</p>
+              <p className="max-w-md text-peach/90">{m.site.description}</p>
             </div>
-            <nav aria-label="Footer">
+            <nav aria-label={m.footer.label}>
               <ul className="flex flex-wrap gap-x-6 gap-y-2 lg:justify-end">
-                {footerPages.map((p) => (
+                {pages.map((p) => (
                   <li key={p.href}>
                     <Link
                       to={p.href}
@@ -65,7 +73,7 @@ export function Footer({ markdownPath }: { markdownPath: string | null }) {
 
           <div className="flex flex-col gap-4 border-t border-white/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-peach/90">
-              © {new Date().getFullYear()} {site.name}. All rights reserved.
+              © {new Date().getFullYear()} {site.name}. {m.footer.rights}
             </p>
             <div className="flex gap-2">
               {socials.map(({ label, href, Icon }) => (
@@ -88,9 +96,9 @@ export function Footer({ markdownPath }: { markdownPath: string | null }) {
         <div className="flex items-center justify-center gap-2 border-t border-white/10 bg-violet px-4 py-3 text-center text-sm text-peach/90">
           <FileText className="size-4 shrink-0" />
           <span>
-            This page is also available in a machine-readable format for LLMs and AI tools.{" "}
+            {m.footer.machineReadable}{" "}
             <a href={markdownPath} className="underline underline-offset-2">
-              View machine-readable version
+              {m.footer.viewMachineReadable}
             </a>
           </span>
         </div>

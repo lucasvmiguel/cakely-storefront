@@ -127,10 +127,10 @@ const itemId = (p: Product) => p.sku ?? p.id;
 function gaItems(items: Item[], listName?: string) {
   return items.map(({ product: p, quantity }) => ({
     item_id: itemId(p),
-    item_name: p.title,
+    item_name: p.names.title,
     item_brand: "Cakely",
     item_category: PRODUCT_CATEGORY,
-    item_variant: p.flavour ?? undefined,
+    item_variant: p.names.flavour ?? undefined,
     item_list_name: listName,
     price: Number(toDecimal(effectivePrice(p), p.currency)),
     quantity,
@@ -179,13 +179,13 @@ export const track = {
   viewItem(product: Product) {
     const items = [{ product, quantity: 1 }];
     ga("view_item", { ...totals(items), items: gaItems(items) });
-    meta("ViewContent", { ...totals(items), ...metaContents(items), content_name: product.title });
+    meta("ViewContent", { ...totals(items), ...metaContents(items), content_name: product.names.title });
   },
 
   addToCart(product: Product, quantity = 1, listName?: string) {
     const items = [{ product, quantity }];
     ga("add_to_cart", { ...totals(items), items: gaItems(items, listName) });
-    meta("AddToCart", { ...totals(items), ...metaContents(items), content_name: product.title });
+    meta("AddToCart", { ...totals(items), ...metaContents(items), content_name: product.names.title });
   },
 
   viewCart(items: Item[]) {

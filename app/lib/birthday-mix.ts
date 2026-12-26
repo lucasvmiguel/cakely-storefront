@@ -7,6 +7,7 @@
 // the second address line, next to the delivery date (see checkout.tsx). It
 // shows up in the dashboard and in order emails.
 import { useCallback, useEffect, useState } from "react";
+import type { Messages } from "~/i18n";
 import type { Product } from "./catalog";
 
 /** Cakes in one Birthday Special. */
@@ -67,13 +68,13 @@ export function useBirthdayMixes() {
   return [mixes, save] as const;
 }
 
-/** "3 Coconut, 3 Lemon, 2 Chocolate, 2 Cookies" */
-export function describeMix(mix: Mix, products: Product[]) {
+/** "3 Coconut, 3 Lemon, 2 Chocolate, 2 Cookies", with the given name for each cake. */
+function describeMix(mix: Mix, products: Product[], name: (p: Product | undefined) => string) {
   return Object.entries(mix)
     .sort((a, b) => b[1] - a[1])
     .map(([variantId, n]) => {
       const p = products.find((x) => x.variantId === variantId);
-      return `${n} ${p?.flavour ?? p?.title ?? "cake"}`;
+      return `${n} ${name(p)}`;
     })
     .join(", ");
 }
@@ -91,18 +92,21 @@ function usableMix(mixes: Mix[], i: number, products: Product[]) {
   return mix && mixCount(mix) > 0 && mixAvailable(mix, products) ? mix : null;
 }
 
-/** One line per box in the basket, for display. Boxes without a mix say so,
+/** A cake's name on the order, which the bakery reads: always in English. */
+const orderName = (p: Product | undefined) => p?.names.flavour ?? p?.names.title ?? "cake";
+
+/** One line per box in the basket, for display, in the visitor's language. Boxes without a mix say so,
  *  as do boxes whose mix has a flavour that has since sold out. */
-export function describeBoxes(mixes: Mix[], quantity: number, products: Product[]) {
+export function describeBoxes(mixes: Mix[], quantity: number, products: Product[], m: Messages["boxes"]) {
   return Array.from({ length: quantity }, (_, i) => {
     const mix = mixes[i];
     const usable = usableMix(mixes, i, products);
     const what = usable
-      ? describeMix(usable, products)
+      ? describeMix(usable, products, (p) => p?.flavour ?? p?.title ?? m.cake)
       : mix && mixCount(mix) > 0
-        ? "mixed by us (a flavour you picked sold out)"
-        : "mixed by us";
-    return quantity === 1 ? what : `Box ${i + 1}: ${what}`;
+        ? m.mixedSoldOut
+        : m.mixedByUs;
+    return quantity === 1 ? what : m.box(i + 1, what);
   });
 }
 
@@ -114,7 +118,7 @@ export function birthdayOrderNote(mixes: Mix[], quantity: number, products: Prod
   const usable = Array.from({ length: quantity }, (_, i) => usableMix(mixes, i, products));
   if (!usable.some(Boolean)) return null;
   const boxes = usable.map((mix, i) => {
-    const what = mix ? describeMix(mix, products) : "mixed by us";
+    const what = mix ? describeMix(mix, products, orderName) : "mixed by us";
     return quantity === 1 ? what : `Box ${i + 1}: ${what}`;
   });
   const full = quantity === 1 ? `Birthday box: ${boxes[0]}` : `Birthday boxes: ${boxes.join("; ")}`;
@@ -127,7 +131,7 @@ export function birthdayOrderNote(mixes: Mix[], quantity: number, products: Prod
             .sort((a, b) => b[1] - a[1])
             .map(([variantId, n]) => {
               const p = products.find((x) => x.variantId === variantId);
-              return `${n} ${(p?.flavour ?? p?.title ?? "cake").slice(0, 3)}`;
+              return `${n} ${orderName(p).slice(0, 3)}`;
             })
             .join(", ")
         : "ours";

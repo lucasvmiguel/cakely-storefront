@@ -1,12 +1,25 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DayPicker, type DayPickerProps } from "react-day-picker";
+import { enUS } from "react-day-picker/locale/en-US";
+import { nl } from "react-day-picker/locale/nl";
+import { ptBR } from "react-day-picker/locale/pt-BR";
+import { useI18n } from "~/i18n";
+
+const calendarLocales = { en: enUS, nl, "pt-BR": ptBR };
 
 // A month calendar in the style of shadcn/ui's Calendar (also built on
 // react-day-picker), themed with the Cakely colours.
 export function Calendar({ className = "", classNames, ...props }: DayPickerProps) {
+  const { locale } = useI18n();
   return (
     <DayPicker
       showOutsideDays
+      locale={calendarLocales[locale]}
+      formatters={{
+        // The Brazilian locale file leaves the accent off "sáb".
+        formatWeekdayName: (day, _options, dateLib) =>
+          (dateLib?.format(day, "cccccc") ?? "").replace(/^sab$/, "sáb"),
+      }}
       className={`p-3 ${className}`}
       classNames={{
         months: "relative flex flex-col gap-4",

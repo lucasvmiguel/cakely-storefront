@@ -6,22 +6,27 @@ import { useBasketBar } from "~/components/BasketBar";
 import { AddToBasketButton, Price, ProductCard } from "~/components/ProductCard";
 import { track } from "~/lib/analytics";
 import { ProductGallery } from "~/components/ProductGallery";
+import { i18nFrom, useI18n } from "~/i18n";
+import { requestLocale } from "~/i18n/locales";
+import { localizeProduct } from "~/i18n/products.server";
 import { site } from "~/content/site";
 import { BIRTHDAY_SLUG, effectivePrice, htmlToText, PRODUCT_CATEGORY } from "~/lib/catalog";
 import { getProductBySlug, getRelated } from "~/lib/hostinger.server";
 import { HANDLING_DAYS } from "~/lib/delivery";
-import { EUR, formatMoney, toDecimal } from "~/lib/money";
+import { EUR, toDecimal } from "~/lib/money";
 import { absolute, breadcrumbLd, pageMeta, siteUrlFrom } from "~/lib/seo";
 
-export async function loader({ params }: Route.LoaderArgs) {
+export async function loader({ params, request }: Route.LoaderArgs) {
   const product = await getProductBySlug(params.slug);
   if (!product) throw data("Not Found", { status: 404 });
   const related = await getRelated(product);
-  return { product, related };
+  const locale = requestLocale(request);
+  return { product: localizeProduct(product, locale), related: related.map((r) => localizeProduct(r, locale)) };
 }
 
 export function meta({ matches, loaderData }: Route.MetaArgs) {
-  if (!loaderData) return [{ title: "Page not found | Cakely" }, { name: "robots", content: "noindex" }];
+  const { locale, m } = i18nFrom(matches);
+  if (!loaderData) return [{ title: `${m.errorPage.notFoundTitle} | Cakely` }, { name: "robots", content: "noindex" }];
   const { product: p } = loaderData;
   const siteUrl = siteUrlFrom(matches);
   const path = `/products/${p.slug}`;
@@ -38,7 +43,7 @@ export function meta({ matches, loaderData }: Route.MetaArgs) {
     url: `${siteUrl}${path}`,
     brand: { "@type": "Brand", name: site.name },
     category: PRODUCT_CATEGORY,
-    ...(p.flavour ? { additionalProperty: [{ "@type": "PropertyValue", name: "Flavour", value: p.flavour }] } : {}),
+    ...(p.flavour ? { additionalProperty: [{ "@type": "PropertyValue", name: m.product.flavour, value: p.flavour }] } : {}),
     offers: {
       "@type": "Offer",
       url: `${siteUrl}${path}`,
@@ -84,6 +89,7 @@ export function meta({ matches, loaderData }: Route.MetaArgs) {
 
   return pageMeta({
     siteUrl,
+    locale,
     title: `${p.title} | Cakely`,
     description,
     path,
@@ -93,7 +99,7 @@ export function meta({ matches, loaderData }: Route.MetaArgs) {
     jsonLd: [
       productLd,
       breadcrumbLd(siteUrl, [
-        { name: "Home", path: "/" },
+        { name: m.nav.home, path: "/" },
         { name: p.title, path },
       ]),
     ],
@@ -133,6 +139,7 @@ const RELATED_LIST = "Related products";
 
 export default function ProductPage({ loaderData }: Route.ComponentProps) {
   const { product: p, related } = loaderData;
+  const { m, money } = useI18n();
 
   useEffect(() => {
     track.viewItem(p);
@@ -161,21 +168,21 @@ export default function ProductPage({ loaderData }: Route.ComponentProps) {
           </div>
 
           <div className="flex flex-col gap-4 md:w-[42%]">
-            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-sm text-muted-foreground">
+            <nav aria-label={m.nav.breadcrumb} className="flex items-center gap-1 text-sm text-muted-foreground">
               <Link to="/" className="hover:text-foreground">
-                Home
+                {m.nav.home}
               </Link>
               <ChevronRight className="size-3.5" />
               <span className="text-foreground" aria-current="page">
                 {p.title}
               </span>
             </nav>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-plum">Cakely · Handmade in Amsterdam</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-plum">Cakely · {m.home.eyebrow}</p>
             <h1 className="text-4xl font-bold leading-[0.95] tracking-[-0.03em] md:text-5xl">{p.title}</h1>
             <div>
               <Price product={p} className="text-3xl font-bold" />
               {p.pricePerKg && (
-                <p className="text-sm text-muted-foreground">({formatMoney(p.pricePerKg, p.currency)} per kg)</p>
+                <p className="text-sm text-muted-foreground">({money(p.pricePerKg, p.currency)} {m.product.perKg})</p>
               )}
             </div>
             {p.slug === BIRTHDAY_SLUG && p.available && (
@@ -184,8 +191,8 @@ export default function ProductPage({ loaderData }: Route.ComponentProps) {
                 className="flex items-center justify-between gap-3 rounded-3xl bg-lavender px-5 py-4 font-semibold transition-colors hover:bg-lavender/70"
               >
                 <span>
-                  🎉 Want to choose the ten flavours?
-                  <span className="block text-sm font-normal text-primary/70">Build your birthday box on the home page.</span>
+                  🎉 {m.product.chooseFlavours}
+                  <span className="block text-sm font-normal text-primary/70">{m.product.buildBox}</span>
                 </span>
                 <ChevronRight className="size-5 shrink-0" aria-hidden="true" />
               </Link>
@@ -198,12 +205,12 @@ export default function ProductPage({ loaderData }: Route.ComponentProps) {
             {p.flavour && (
               <details className="group rounded-3xl bg-peach/60 px-5">
                 <summary className="flex list-none items-center justify-between py-4 text-xl font-medium [&::-webkit-details-marker]:hidden">
-                  Product Characteristics
+                  {m.product.characteristics}
                   <Plus className="size-5 group-open:hidden" />
                   <Minus className="hidden size-5 group-open:block" />
                 </summary>
                 <p className="pb-4 text-muted-foreground">
-                  <span className="font-medium text-foreground">Flavour:</span> {p.flavour}
+                  <span className="font-medium text-foreground">{m.product.flavour}:</span> {p.flavour}
                 </p>
               </details>
             )}
@@ -214,7 +221,7 @@ export default function ProductPage({ loaderData }: Route.ComponentProps) {
       {related.length > 0 && (
         <section className="py-16">
           <div className="container">
-            <h2 className="mb-10 text-3xl font-bold tracking-tight animate-fade-up md:text-4xl">Customers who bought this also bought</h2>
+            <h2 className="mb-10 text-3xl font-bold tracking-tight animate-fade-up md:text-4xl">{m.product.related}</h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:gap-6 lg:grid-cols-4">
               {related.map((r, i) => (
                 <div key={r.id} className="animate-fade-up" style={{ animationDelay: `${i * 80}ms` }}>

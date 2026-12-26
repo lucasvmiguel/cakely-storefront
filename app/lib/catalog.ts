@@ -39,6 +39,9 @@ export type Product = {
   /** Price per kilogram in minor units, when the jar weight is known. */
   pricePerKg: number | null;
   updatedAt: string | null;
+  /** The English title and flavour, whatever language the product is shown
+   *  in: what the bakery reads on orders and what analytics reports. */
+  names: { title: string; flavour: string | null };
 };
 
 // Shapes returned by the Hostinger Storefront V2 API (only the fields we use).
@@ -106,6 +109,7 @@ export function normalizeProduct(p: ApiProduct): Product | null {
       ? Math.round((effective * 1000) / extras.weightGrams)
       : null,
     updatedAt: p.updated_at ?? null,
+    names: { title: p.title, flavour: extras?.flavour ?? null },
   };
 }
 
