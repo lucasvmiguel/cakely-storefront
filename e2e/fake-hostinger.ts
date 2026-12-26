@@ -13,7 +13,11 @@ const catalog: { data: ApiProduct[] } = JSON.parse(
   readFileSync(new URL("./fixtures/catalog.json", import.meta.url), "utf8"),
 );
 
-export const SHIPPING_OPTION = { id: "so_local", name: "Amsterdam delivery", amount: 390 };
+export const SHIPPING_OPTION = { id: "so_local", name: "Regular", amount: 390 };
+export const PICKUP_OPTION = { id: "so_pickup", name: "Pick up", amount: 0 };
+/** Pickup comes first, as in the real store. */
+const SHIPPING_OPTIONS = [PICKUP_OPTION, SHIPPING_OPTION];
+const optionOf = (id: string | null) => SHIPPING_OPTIONS.find((o) => o.id === id);
 /** Valid discount codes and their percentage off the items. */
 export const DISCOUNT_CODES: Record<string, number> = { WELCOME10: 10 };
 
@@ -58,6 +62,10 @@ export class FakeHostinger {
   readonly orders: FakeOrder[] = [];
   /** Make the next order attempts fail with a server error. */
   failComplete = false;
+  /** Make setting the shipping option fail with a server error. */
+  failShipping = false;
+  /** The option marked "Selected by default", if any. */
+  preselected: string | null = SHIPPING_OPTION.id;
   private next = 1;
 
   async install(context: BrowserContext) {
@@ -71,13 +79,14 @@ export class FakeHostinger {
 
   private totals(cart: FakeCart) {
     const subtotal = cart.items.reduce((sum, i) => sum + i.unit_price * i.quantity, 0);
-    const shipping_total = cart.shipping_option_id ? SHIPPING_OPTION.amount : 0;
+    const shipping_total = optionOf(cart.shipping_option_id)?.amount ?? 0;
     const discount_total = cart.codes.reduce((sum, c) => sum + Math.round((subtotal * DISCOUNT_CODES[c]) / 100), 0);
     return { subtotal, shipping_total, discount_total, total: subtotal + shipping_total - discount_total };
   }
 
   private view(cart: FakeCart) {
     const { total, shipping_total, discount_total } = this.totals(cart);
+    const option = optionOf(cart.shipping_option_id);
     return {
       id: cart.id,
       email: cart.email,
@@ -86,8 +95,8 @@ export class FakeHostinger {
       discount_total,
       items: cart.items,
       discounts: cart.codes.map((code) => ({ code, amount: null })),
-      shipping_methods: cart.shipping_option_id
-        ? [{ shipping_option_id: cart.shipping_option_id, name: SHIPPING_OPTION.name, amount: SHIPPING_OPTION.amount }]
+      shipping_methods: option
+        ? [{ shipping_option_id: option.id, name: option.name, amount: option.amount }]
         : [],
     };
   }
@@ -129,6 +138,13 @@ export class FakeHostinger {
       return reply(201, { data: this.view(cart), cart_token: cart.token });
     }
 
+    // Keyed by the cart token too; the only place that has "Selected by default".
+    if (req.method() === "GET" && /^\/store\/shipping-options\/[^/]+$/.test(path)) {
+      return reply(200, {
+        shipping_options: SHIPPING_OPTIONS.map((o) => ({ ...o, metadata: { preselected: o.id === this.preselected } })),
+      });
+    }
+
     // The discount endpoint is keyed by the cart token, without auth.
     if ((m = path.match(/^\/store\/carts\/([^/]+)$/)) && req.method() === "POST") {
       const cart = [...this.carts.values()].find((c) => c.token === m![1]);
@@ -155,9 +171,10 @@ export class FakeHostinger {
         if (body.billing_address) cart.billing_address = { ...cart.billing_address, ...body.billing_address };
         return reply(200, { data: this.view(cart) });
       case "GET /shipping-options":
-        return reply(200, { data: [SHIPPING_OPTION] });
+        return reply(200, { data: SHIPPING_OPTIONS });
       case "PUT /shipping-method":
-        if (body.option_id !== SHIPPING_OPTION.id) return reply(400, { message: "Unknown shipping option" });
+        if (this.failShipping) return reply(500, { message: "Internal error" });
+        if (!optionOf(body.option_id)) return reply(400, { message: "Unknown shipping option" });
         cart.shipping_option_id = body.option_id;
         return reply(200, { data: this.view(cart) });
       case "POST /payment-session":
@@ -166,6 +183,7 @@ export class FakeHostinger {
       case "POST /complete": {
         if (this.failComplete) return reply(500, { message: "Internal error" });
         const a = cart.shipping_address;
+        // Hostinger wants a street and postal code for pickup orders too.
         if (!cart.email || !a?.first_name || !a.address_1 || !a.postal_code || !a.phone || !cart.shipping_option_id) {
           return reply(400, { message: "Missing customer information", code: "customer_information_missing" });
         }

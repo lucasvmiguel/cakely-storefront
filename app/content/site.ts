@@ -23,6 +23,8 @@ export const site = {
   ogImage: "/images/hero-1.jpg",
   // Must match the delivery rate set in Hostinger, which is what checkout charges.
   shippingPrice: 390,
+  // Roughly where pickup is, shown at checkout. Customers get the exact address after ordering.
+  pickupArea: "in central Amsterdam, just west of Central Station",
   socials: {
     instagram: "https://www.instagram.com/trycakely",
     tiktok: "https://www.tiktok.com/@trycakely",

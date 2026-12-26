@@ -10,6 +10,9 @@ import { effectivePrice } from "~/lib/catalog";
 import {
   CheckoutError,
   createCart,
+  defaultShippingOption,
+  isPickup,
+  PICKUP_ADDRESS,
   placeOrder,
   setDiscountCodes,
   setShippingMethod,
@@ -122,7 +125,7 @@ export default function ManualOrder() {
         await updateCart(session, { shipping_address: { country_code: "nl", city: EMPTY_FORM.city } });
         const list = await shippingOptions(session);
         setOptions(list);
-        setShippingId(list[0]?.id ?? "");
+        setShippingId(defaultShippingOption(list)?.id ?? "");
       } catch (err) {
         console.error(err);
         setOptionsError("Couldn't load the shipping options. Refresh the page to try again.");
@@ -136,6 +139,7 @@ export default function ManualOrder() {
     .map((p) => ({ product: p, quantity: quantities[p.variantId] }));
   const subtotal = lines.reduce((sum, l) => sum + effectivePrice(l.product) * l.quantity, 0);
   const shipping = options?.find((o) => o.id === shippingId)?.amount ?? 0;
+  const pickup = isPickup(options?.find((o) => o.id === shippingId));
   const code = form.code.trim().toUpperCase();
 
   // Only Hostinger knows what a discount code takes off, so "Apply" prices the
@@ -227,7 +231,7 @@ export default function ManualOrder() {
       await updateCart(session, {
         email,
         // Same place as the checkout puts it: Hostinger has no delivery-date field.
-        shipping_address: { ...address, address_2: `Delivery: ${deliveryLabel}${note ? ` · ${note}` : ""}` },
+        shipping_address: { ...address, ...(pickup && PICKUP_ADDRESS), address_2: `${pickup ? "Pickup" : "Delivery"}: ${deliveryLabel}${note ? ` · ${note}` : ""}` },
         billing_address: address,
       });
       step = "set the delivery method";

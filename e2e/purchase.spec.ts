@@ -16,6 +16,7 @@ import {
   waitForCheckout,
 } from "./test";
 import { PAYMENT_METHODS } from "../app/lib/config";
+import { PICKUP_OPTION, SHIPPING_OPTION } from "./fake-hostinger";
 
 test("@purchase a customer orders from a product page through to the order", async ({ page, hostinger }) => {
   await page.goto("/products/coconut");
@@ -50,6 +51,7 @@ test("@purchase a customer orders from a product page through to the order", asy
   expect(order.items).toEqual([{ variant_id: "var_coconut", quantity: 4 }]);
   expect(order.email).toBe(customer.email);
   expect(order.provider_id).toBe(PAYMENT_METHODS[0].id);
+  expect(order.shipping_option_id).toBe(SHIPPING_OPTION.id);
   expect(order.total).toBe(2990);
   expect(order.shipping_address).toMatchObject({
     first_name: customer.name,
@@ -118,6 +120,88 @@ test("@purchase a mixed basket with a sale price and a discount code", async ({ 
   ]);
   expect(order.codes).toEqual(["WELCOME10"]);
   expect(order.total).toBe(5880);
+});
+
+test("@purchase a customer picks the order up for free", async ({ page, hostinger }) => {
+  await seedBasket(page, { var_birthday: 1 });
+  await page.goto("/checkout");
+  await waitForCheckout(page);
+  const summary = page.getByRole("complementary");
+  // Delivery is the default in Hostinger here, though pickup is listed first.
+  await expect(page.getByRole("radio", { name: /Regular.*€3\.90/ })).toBeChecked();
+  await expect(summary).toContainText("Total€53.90");
+  await page.getByLabel("Discount code", { exact: true }).fill("WELCOME10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(summary).toContainText("Total€48.90");
+
+  // An address typed before switching doesn't end up on the order.
+  await fillDetails(page);
+  await page.getByRole("radio", { name: /Pick up.*Free/ }).check();
+  await expect(summary).toContainText("PickupFree");
+  await expect(summary).toContainText("Total€45.00");
+  await expect(page.getByLabel("Street and house number", { exact: true })).toBeHidden();
+  await pickDate(page, SAT_7_NOV);
+
+  // The choice survives a refresh.
+  await page.reload();
+  await waitForCheckout(page);
+  await expect(page.getByRole("radio", { name: /Pick up/ })).toBeChecked();
+  await expect(summary).toContainText("Total€45.00");
+
+  await placeOrder(page);
+  await expect(page.getByRole("heading", { name: "Thank you for your order!" })).toBeVisible();
+  await expect(page.getByText(/Pickup on Saturday,? 7 November 2026/)).toBeVisible();
+
+  const [order] = hostinger.orders;
+  expect(order.shipping_option_id).toBe(PICKUP_OPTION.id);
+  expect(order.total).toBe(4500);
+  expect(order.shipping_address).toMatchObject({
+    first_name: customer.name,
+    address_1: "Pickup (no delivery)",
+    postal_code: "-",
+    address_2: expect.stringMatching(/^Pickup: Saturday,? 7 November 2026$/),
+  });
+  expect(order.billing_address).toMatchObject({ address_1: "", postal_code: "" });
+  expect(order.shipping_address?.apartment).toBeUndefined();
+});
+
+test("@purchase without a default in Hostinger the customer has to choose", async ({ page, hostinger }) => {
+  hostinger.preselected = null;
+  await seedBasket(page, { var_birthday: 1 });
+  await page.goto("/checkout");
+  await waitForCheckout(page);
+  const delivery = page.getByRole("radio", { name: /Regular/ });
+  await expect(delivery).not.toBeChecked();
+  await expect(page.getByRole("radio", { name: /Pick up/ })).not.toBeChecked();
+  await expect(page.getByRole("complementary")).toContainText("Not chosen yet");
+  await expect(page.getByLabel("Street and house number", { exact: true })).toBeHidden();
+
+  await page.getByLabel("Full name", { exact: true }).fill(customer.name);
+  await page.getByLabel("Email", { exact: true }).fill(customer.email);
+  await page.getByLabel("Phone", { exact: true }).fill(customer.phone);
+  await pickDate(page, SAT_7_NOV);
+  await placeOrder(page);
+  // The browser stops the form on the empty choice.
+  await expect(delivery).toHaveJSProperty("validity.valueMissing", true);
+  expect(hostinger.orders).toHaveLength(0);
+
+  await delivery.check();
+  await expect(page.getByRole("complementary")).toContainText("Total€53.90");
+  await fillDetails(page);
+  await placeOrderButton(page).click();
+  await expect(page.getByRole("heading", { name: "Thank you for your order!" })).toBeVisible();
+  expect(hostinger.orders[0].shipping_option_id).toBe(SHIPPING_OPTION.id);
+});
+
+test("a failed switch to pickup keeps delivery", async ({ page, hostinger }) => {
+  await seedBasket(page, { var_birthday: 1 });
+  await page.goto("/checkout");
+  await waitForCheckout(page);
+  hostinger.failShipping = true;
+  await page.getByRole("radio", { name: /Pick up/ }).click();
+  await expect(page.getByText("We couldn't change this right now.", { exact: false })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Regular/ })).toBeChecked();
+  await expect(page.getByRole("complementary")).toContainText("Total€53.90");
 });
 
 test("a discount code can be removed again", async ({ page, hostinger }) => {
