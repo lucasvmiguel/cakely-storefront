@@ -23,6 +23,7 @@ type OrderState = {
   deliveryDate?: string;
   /** Delivery date as YYYY-MM-DD. */
   deliveryIso?: string;
+  pickup?: boolean;
   total?: number;
 } | null;
 
@@ -56,7 +57,8 @@ export default function CheckoutSuccess() {
             <li className="flex items-center gap-3">
               <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
               <span>
-                Delivery on <strong>{order.deliveryDate}</strong>, between 9:00 and 20:00
+                {order.pickup ? "Pickup" : "Delivery"} on <strong>{order.deliveryDate}</strong>
+                {order.pickup ? ". We'll contact you with the address and time." : ", between 9:00 and 20:00"}
               </span>
             </li>
           )}

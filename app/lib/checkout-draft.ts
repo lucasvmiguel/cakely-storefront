@@ -10,6 +10,7 @@ export type CheckoutDraft = {
   form: { name: string; email: string; phone: string; street: string; apartment: string; postalCode: string };
   deliveryDate: string;
   codes: string[];
+  shippingOptionId: string | null;
 };
 
 export function readDraft(): Partial<CheckoutDraft> | null {

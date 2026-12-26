@@ -18,7 +18,22 @@ export type HostingerCart = {
   shipping_methods: { shipping_option_id: string | null; name: string | null; amount: number | null }[] | null;
 };
 
-export type ShippingOption = { id: string; name: string | null; amount: number | null };
+export type ShippingOption = {
+  id: string;
+  name: string | null;
+  amount: number | null;
+  /** "Selected by default" in Hostinger's shipping settings. */
+  preselected: boolean;
+};
+
+/** Hostinger has no pickup type, so a pickup option is recognised by its name
+ *  ("Pick up", "Pickup", "Free pick-up"). */
+export const isPickup = (o: Pick<ShippingOption, "name"> | null | undefined) => /pick[\s-]?up/i.test(o?.name ?? "");
+
+/** The option selected at first: the one marked "Selected by default" in
+ *  Hostinger. Without one the customer chooses, unless there's only one. */
+export const defaultShippingOption = (options: ShippingOption[]): ShippingOption | undefined =>
+  options.find((o) => o.preselected) ?? (options.length === 1 ? options[0] : undefined);
 
 export type Address = {
   first_name: string;
@@ -96,9 +111,31 @@ export async function updateCart(
   ).data;
 }
 
-export async function shippingOptions(s: Session) {
-  return (await call<{ data: ShippingOption[] }>(`${HOSTINGER_API}/carts/${s.cartId}/shipping-options`, { token: s.token }))
-    .data;
+export async function shippingOptions(s: Session): Promise<ShippingOption[]> {
+  const [options, preselected] = await Promise.all([
+    call<{ data: Omit<ShippingOption, "preselected">[] }>(`${HOSTINGER_API}/carts/${s.cartId}/shipping-options`, {
+      token: s.token,
+    }),
+    preselectedOptionIds(s),
+  ]);
+  return options.data.map((o) => ({ ...o, preselected: preselected.has(o.id) }));
+}
+
+/**
+ * The documented API leaves out "Selected by default", so this asks the
+ * endpoint Hostinger's own hosted checkout uses. It isn't part of the public
+ * API and could change; without it nothing is preselected.
+ */
+async function preselectedOptionIds(s: Session): Promise<Set<string>> {
+  try {
+    const { shipping_options } = await call<{
+      shipping_options: { id: string; metadata?: { preselected?: boolean } | null }[];
+    }>(`${PRIVATE_API}/store/shipping-options/${s.token}`);
+    return new Set(shipping_options.filter((o) => o.metadata?.preselected === true).map((o) => o.id));
+  } catch (e) {
+    console.error(e);
+    return new Set();
+  }
 }
 
 export async function setShippingMethod(s: Session, optionId: string) {

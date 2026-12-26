@@ -11,6 +11,8 @@ import { BIRTHDAY_SLUG, effectivePrice, type Product } from "~/lib/catalog";
 import {
   CheckoutError,
   createCart,
+  defaultShippingOption,
+  isPickup,
   placeOrder,
   setDiscountCodes,
   setShippingMethod,
@@ -19,7 +21,9 @@ import {
   type Address,
   type HostingerCart,
   type Session,
+  type ShippingOption,
 } from "~/lib/checkout";
+import { site } from "~/content/site";
 import { clearDraft, readDraft, saveDraft } from "~/lib/checkout-draft";
 import { MIN_ORDER_AMOUNT, PAYMENT_METHODS } from "~/lib/config";
 import { deliveryDates, formatDeliveryDate, fromIso, isValidDeliveryDate, toIso } from "~/lib/delivery";
@@ -131,7 +135,13 @@ export default function Checkout() {
   // can show the real shipping price and validate discount codes.
   const [session, setSession] = useState<Session | null>(null);
   const [hCart, setHCart] = useState<HostingerCart | null>(null);
+  const [options, setOptions] = useState<ShippingOption[]>([]);
   const [shippingOptionId, setShippingOptionId] = useState<string | null>(null);
+  const [shippingStatus, setShippingStatus] = useState<"idle" | "loading">("idle");
+  const [shippingError, setShippingError] = useState<string | null>(null);
+  const pickup = isPickup(options.find((o) => o.id === shippingOptionId));
+  // Nothing is selected until the customer chooses, unless Hostinger has a default.
+  const delivery = !!shippingOptionId && !pickup;
   const [setupError, setSetupError] = useState<string | null>(null);
 
   const [code, setCode] = useState("");
@@ -167,10 +177,15 @@ export default function Checkout() {
 
   useEffect(() => {
     if (!restored || placed.current) return;
-    // Until the Hostinger cart is ready, keep the codes saved earlier: they're
-    // applied again once it is.
-    saveDraft({ form, deliveryDate, codes: hCart ? codesOf(hCart) : savedCodes() });
-  }, [restored, form, deliveryDate, hCart]);
+    // Until the Hostinger cart is ready, keep the codes and shipping option
+    // saved earlier: they're applied again once it is.
+    saveDraft({
+      form,
+      deliveryDate,
+      codes: hCart ? codesOf(hCart) : savedCodes(),
+      shippingOptionId: shippingOptionId ?? readDraft()?.shippingOptionId ?? null,
+    });
+  }, [restored, form, deliveryDate, hCart, shippingOptionId]);
 
   useEffect(() => {
     if (!ready || !root || started.current || !items.length || subtotal < MIN_ORDER_AMOUNT) return;
@@ -184,10 +199,12 @@ export default function Checkout() {
         const origin = window.location.protocol === "https:" ? window.location.origin : root.siteUrl;
         const { session } = await createCart(root.salesChannelId, items.map((i) => i.line), origin);
         // Shipping options depend on the country; we only deliver in the Netherlands.
-        await updateCart(session, { shipping_address: { country_code: "nl", city: DELIVERY_CITY } });
+        let cart = await updateCart(session, { shipping_address: { country_code: "nl", city: DELIVERY_CITY } });
         const options = await shippingOptions(session);
         if (!options.length) throw new Error("No shipping options are available.");
-        let cart = await setShippingMethod(session, options[0].id);
+        const savedId = readDraft()?.shippingOptionId;
+        const option = options.find((o) => o.id === savedId) ?? defaultShippingOption(options);
+        if (option) cart = await setShippingMethod(session, option.id);
         const codes = savedCodes();
         if (codes.length) {
           try {
@@ -197,7 +214,8 @@ export default function Checkout() {
           }
         }
         setSession(session);
-        setShippingOptionId(options[0].id);
+        setOptions(options);
+        setShippingOptionId(option?.id ?? null);
         setHCart(cart);
       } catch (e) {
         console.error(e);
@@ -217,10 +235,31 @@ export default function Checkout() {
   const discount = hCart?.discount_total ?? 0;
   const total = hCart ? hCart.total : null;
 
+  // Changing the shipping option and the codes both reprice the cart, so only
+  // one runs at a time, and no order goes out in between.
+  const updating = shippingStatus === "loading" || codeStatus === "loading";
+
+  async function chooseShipping(id: string) {
+    if (!session || updating || submitting || id === shippingOptionId) return;
+    const previous = shippingOptionId;
+    setShippingOptionId(id);
+    setShippingStatus("loading");
+    setShippingError(null);
+    try {
+      setHCart(await setShippingMethod(session, id));
+    } catch (err) {
+      console.error(err);
+      setShippingOptionId(previous);
+      setShippingError("We couldn't change this right now. Please try again.");
+    } finally {
+      setShippingStatus("idle");
+    }
+  }
+
   async function applyCode(e?: FormEvent) {
     e?.preventDefault();
     const value = code.trim().toUpperCase();
-    if (!session || !value) return;
+    if (!session || !value || updating || submitting) return;
     setCodeStatus("loading");
     setCodeError(null);
     try {
@@ -238,7 +277,7 @@ export default function Checkout() {
   }
 
   async function removeCode(c: string) {
-    if (!session) return;
+    if (!session || updating || submitting) return;
     setCodeStatus("loading");
     try {
       setHCart(await setDiscountCodes(session, appliedCodes.filter((x) => x !== c)));
@@ -251,13 +290,17 @@ export default function Checkout() {
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!session || !shippingOptionId || submitting) return;
+    if (!session || updating || submitting) return;
+    if (!shippingOptionId) {
+      setError("Please choose delivery or pickup.");
+      return;
+    }
     if (linesKey !== cartLinesKey.current) {
       setError("Your basket changed since you opened the checkout. Please refresh the page to check your order.");
       return;
     }
     if (!isValidDeliveryDate(deliveryDate)) {
-      setError("Please choose a delivery date.");
+      setError(`Please choose a ${pickup ? "pickup" : "delivery"} date.`);
       document.getElementById("delivery-date")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -271,17 +314,19 @@ export default function Checkout() {
         first_name: form.name.trim(),
         last_name: null,
         phone: form.phone.trim(),
-        address_1: form.street.trim(),
-        apartment: form.apartment.trim() || undefined,
+        // A pickup order needs no address. Leave out one typed before
+        // switching to pickup, so the order doesn't look like a delivery.
+        address_1: pickup ? "" : form.street.trim(),
+        apartment: pickup ? undefined : form.apartment.trim() || undefined,
         city: DELIVERY_CITY,
-        postal_code: form.postalCode.trim().toUpperCase(),
+        postal_code: pickup ? "" : form.postalCode.trim().toUpperCase(),
         country_code: "nl",
       };
       // Hostinger has no delivery-date or note field; the second address line
       // shows up on the order in the dashboard and in order emails. The
       // flavours chosen for Birthday Special boxes, if any, follow the date,
       // kept short enough for an address line (lib/birthday-mix).
-      const deliveryNote = `Delivery: ${deliveryLabel}`;
+      const deliveryNote = `${pickup ? "Pickup" : "Delivery"}: ${deliveryLabel}`;
       const birthdayNote = birthdayOrderNote(
         birthdayMixes,
         birthdayQty,
@@ -315,6 +360,7 @@ export default function Checkout() {
           email: form.email.trim(),
           deliveryDate: deliveryLabel,
           deliveryIso: deliveryDate,
+          pickup,
           total: cart.total,
         },
       });
@@ -350,42 +396,91 @@ export default function Checkout() {
               <Field id="email" text="Email" type="email" autoComplete="email" value={form.email} onChange={set("email")} />
               <Field id="phone" text="Phone" type="tel" autoComplete="tel" placeholder="+31 6 12345678" value={form.phone} onChange={set("phone")} />
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">We'll use these to confirm your order and arrange the delivery.</p>
+            <p className="mt-3 text-xs text-muted-foreground">We'll use these to confirm your order and arrange the delivery or pickup.</p>
           </Section>
 
-          <Section step={2} title="Delivery address">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="street" text="Street and house number" autoComplete="address-line1" value={form.street} onChange={set("street")} className="sm:col-span-2" />
-              <Field id="apartment" text="Apartment, floor, etc." optional autoComplete="address-line2" value={form.apartment} onChange={set("apartment")} className="sm:col-span-2" />
-              <Field
-                id="postalCode"
-                text="Postal code"
-                autoComplete="postal-code"
-                placeholder="1012 AB"
-                pattern="^\s*\d{4}\s?[A-Za-z]{2}\s*$"
-                title="Dutch postal code, e.g. 1012 AB"
-                value={form.postalCode}
-                onChange={set("postalCode")}
-              />
-              <div>
-                <span id="city-label" className={label}>
-                  City
-                </span>
-                <p
-                  aria-labelledby="city-label"
-                  className="flex h-11 items-center gap-2 rounded-2xl bg-background/60 px-4 text-sm text-muted-foreground"
-                >
-                  <MapPin className="size-4 shrink-0" /> {DELIVERY_CITY}
-                </p>
+          <Section step={2} title="Delivery or pickup">
+            {!options.length ? (
+              <p className="text-sm text-muted-foreground">{setupError ? "Not available right now." : "Loading the options…"}</p>
+            ) : (
+              <fieldset className="space-y-2" disabled={updating || submitting}>
+                <legend className="sr-only">Delivery or pickup</legend>
+                {options.map((o) => (
+                  <label
+                    key={o.id}
+                    className={`flex cursor-pointer gap-3 rounded-2xl border-2 bg-background p-4 ${shippingOptionId === o.id ? "border-primary" : "border-transparent"}`}
+                  >
+                    <input
+                      type="radio"
+                      name="shipping"
+                      value={o.id}
+                      required
+                      checked={shippingOptionId === o.id}
+                      onChange={() => chooseShipping(o.id)}
+                      className="mt-1 size-4 accent-primary"
+                    />
+                    <span className="flex-1">
+                      <span className="block font-medium">{o.name ?? "Delivery"}</span>
+                      <span className="mt-1 block text-sm text-muted-foreground">
+                        {isPickup(o)
+                          ? `Collect your cakes ${site.pickupArea}. We'll send you the exact address and time.`
+                          : `We bring your cakes to your door in ${DELIVERY_CITY}.`}
+                      </span>
+                    </span>
+                    {o.amount != null && (
+                      <span className="text-sm font-medium">{o.amount === 0 ? "Free" : formatMoney(o.amount, currency)}</span>
+                    )}
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {shippingError && (
+              <p role="alert" className="mt-3 text-sm text-red-700">
+                {shippingError}
+              </p>
+            )}
+          </Section>
+
+          {delivery && (
+            <Section step={3} title="Delivery address">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <Field id="street" text="Street and house number" autoComplete="address-line1" value={form.street} onChange={set("street")} className="sm:col-span-2" />
+                <Field id="apartment" text="Apartment, floor, etc." optional autoComplete="address-line2" value={form.apartment} onChange={set("apartment")} className="sm:col-span-2" />
+                <Field
+                  id="postalCode"
+                  text="Postal code"
+                  autoComplete="postal-code"
+                  placeholder="1012 AB"
+                  pattern="^\s*\d{4}\s?[A-Za-z]{2}\s*$"
+                  title="Dutch postal code, e.g. 1012 AB"
+                  value={form.postalCode}
+                  onChange={set("postalCode")}
+                />
+                <div>
+                  <span id="city-label" className={label}>
+                    City
+                  </span>
+                  <p
+                    aria-labelledby="city-label"
+                    className="flex h-11 items-center gap-2 rounded-2xl bg-background/60 px-4 text-sm text-muted-foreground"
+                  >
+                    <MapPin className="size-4 shrink-0" /> {DELIVERY_CITY}
+                  </p>
+                </div>
               </div>
-            </div>
-            <p className="mt-3 text-xs text-muted-foreground">We deliver exclusively in Amsterdam, Netherlands.</p>
-          </Section>
+              <p className="mt-3 text-xs text-muted-foreground">We deliver exclusively in Amsterdam, Netherlands.</p>
+            </Section>
+          )}
 
-          <Section step={3} title="Delivery date">
+          <Section step={delivery ? 4 : 3} title={pickup ? "Pickup date" : delivery ? "Delivery date" : "Date"}>
             <fieldset id="delivery-date">
               <legend className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
-                <CalendarDays className="size-4" /> We deliver on Saturdays and Sundays, between 9:00 and 20:00.
+                <CalendarDays className="size-4" />
+                {pickup
+                  ? "You can pick up on Saturdays and Sundays."
+                  : delivery
+                    ? "We deliver on Saturdays and Sundays, between 9:00 and 20:00."
+                    : "Delivery and pickup are on Saturdays and Sundays."}
               </legend>
               <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,320px)_1fr]">
                 <Calendar
@@ -404,9 +499,11 @@ export default function Checkout() {
                 <div className="rounded-2xl bg-background px-4 py-3 text-sm" aria-live="polite">
                   {deliveryDate ? (
                     <>
-                      <span className="block text-muted-foreground">Your delivery date</span>
+                      <span className="block text-muted-foreground">Your {pickup ? "pickup " : delivery ? "delivery " : ""}date</span>
                       <span className="mt-0.5 block font-semibold">{formatDeliveryDate(deliveryDate)}</span>
-                      <span className="mt-0.5 block text-muted-foreground">between 9:00 and 20:00</span>
+                      <span className="mt-0.5 block text-muted-foreground">
+                        {pickup ? "We'll contact you with the address and time" : delivery && "between 9:00 and 20:00"}
+                      </span>
                     </>
                   ) : (
                     <span className="text-muted-foreground">Pick one of the highlighted Saturdays or Sundays.</span>
@@ -414,12 +511,12 @@ export default function Checkout() {
                 </div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Cakes are handmade to order: order by Wednesday for delivery the same weekend.
+                Cakes are handmade to order: order by Wednesday for {pickup ? "pickup" : delivery ? "delivery" : "delivery or pickup"} the same weekend.
               </p>
             </fieldset>
           </Section>
 
-          <Section step={4} title="Payment">
+          <Section step={delivery ? 5 : 4} title="Payment">
             <div className="space-y-2">
               {PAYMENT_METHODS.map((m) => (
                 <label
@@ -477,10 +574,10 @@ export default function Checkout() {
           {/* On large screens the button sits in the summary column. */}
           <button
             type="submit"
-            disabled={!session || submitting}
+            disabled={!session || updating || submitting}
             className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
           >
-            {submitting ? "Placing your order…" : total != null ? `Place order · ${formatMoney(total, currency)}` : "Place order"}
+            {submitting ? "Placing your order…" : total != null && shippingOptionId ? `Place order · ${formatMoney(total, currency)}` : "Place order"}
           </button>
         </form>
 
@@ -521,7 +618,7 @@ export default function Checkout() {
             />
             <button
               type="submit"
-              disabled={!session || !code.trim() || codeStatus === "loading"}
+              disabled={!session || !code.trim() || updating || submitting}
               className="h-10 shrink-0 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
               {codeStatus === "loading" ? "…" : "Apply"}
@@ -547,8 +644,8 @@ export default function Checkout() {
               <dd>{formatMoney(subtotal, currency)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Delivery</dt>
-              <dd>{shipping == null ? "…" : shipping === 0 ? "Free" : formatMoney(shipping, currency)}</dd>
+              <dt className="text-muted-foreground">{pickup ? "Pickup" : delivery ? "Delivery" : "Delivery or pickup"}</dt>
+              <dd>{shipping == null ? "…" : !shippingOptionId ? "Not chosen yet" : shipping === 0 ? "Free" : formatMoney(shipping, currency)}</dd>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-green-700">
@@ -563,14 +660,15 @@ export default function Checkout() {
           </div>
           {deliveryDate && (
             <p className="flex items-center gap-2 rounded-2xl bg-background px-4 py-3 text-sm">
-              <CalendarDays className="size-4 shrink-0" /> Delivery on {formatDeliveryDate(deliveryDate)}
+              <CalendarDays className="size-4 shrink-0" /> {pickup ? "Pickup on " : delivery ? "Delivery on " : ""}
+              {formatDeliveryDate(deliveryDate)}
             </p>
           )}
 
           <button
             type="submit"
             form="checkout"
-            disabled={!session || submitting}
+            disabled={!session || updating || submitting}
             className="hidden h-12 w-full items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex"
           >
             {submitting ? "Placing your order…" : "Place order"}
