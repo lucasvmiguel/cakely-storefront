@@ -183,10 +183,8 @@ export class FakeHostinger {
       case "POST /complete": {
         if (this.failComplete) return reply(500, { message: "Internal error" });
         const a = cart.shipping_address;
-        // Hostinger itself accepts orders without a street or postal code, but
-        // a delivery without them is a bug.
-        const addressMissing = cart.shipping_option_id !== PICKUP_OPTION.id && (!a?.address_1 || !a.postal_code);
-        if (!cart.email || !a?.first_name || addressMissing || !a.phone || !cart.shipping_option_id) {
+        // Hostinger wants a street and postal code for pickup orders too.
+        if (!cart.email || !a?.first_name || !a.address_1 || !a.postal_code || !a.phone || !cart.shipping_option_id) {
           return reply(400, { message: "Missing customer information", code: "customer_information_missing" });
         }
         cart.completed = true;

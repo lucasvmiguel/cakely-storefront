@@ -157,10 +157,11 @@ test("@purchase a customer picks the order up for free", async ({ page, hostinge
   expect(order.total).toBe(4500);
   expect(order.shipping_address).toMatchObject({
     first_name: customer.name,
-    address_1: "",
-    postal_code: "",
+    address_1: "Pickup (no delivery)",
+    postal_code: "-",
     address_2: expect.stringMatching(/^Pickup: Saturday,? 7 November 2026$/),
   });
+  expect(order.billing_address).toMatchObject({ address_1: "", postal_code: "" });
   expect(order.shipping_address?.apartment).toBeUndefined();
 });
 

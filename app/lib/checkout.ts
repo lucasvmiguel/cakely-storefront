@@ -47,6 +47,10 @@ export type Address = {
   country_code: string;
 };
 
+/** Hostinger refuses an order whose shipping address has no street or postal
+ *  code, pickup included, so pickup orders carry these instead. */
+export const PICKUP_ADDRESS = { address_1: "Pickup (no delivery)", postal_code: "-" };
+
 export type Order = { id: string };
 
 export class CheckoutError extends Error {

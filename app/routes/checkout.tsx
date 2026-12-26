@@ -13,6 +13,7 @@ import {
   createCart,
   defaultShippingOption,
   isPickup,
+  PICKUP_ADDRESS,
   placeOrder,
   setDiscountCodes,
   setShippingMethod,
@@ -335,7 +336,7 @@ export default function Checkout() {
       );
       await updateCart(session, {
         email: form.email.trim(),
-        shipping_address: { ...address, address_2: birthdayNote ? `${deliveryNote} · ${birthdayNote}` : deliveryNote },
+        shipping_address: { ...address, ...(pickup && PICKUP_ADDRESS), address_2: birthdayNote ? `${deliveryNote} · ${birthdayNote}` : deliveryNote },
         billing_address: address,
       });
       const cart = await setShippingMethod(session, shippingOptionId);
