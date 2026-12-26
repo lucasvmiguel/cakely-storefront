@@ -106,7 +106,7 @@ test("a page prefetched before the switch still opens in the new language", asyn
   const prefetched = page.waitForResponse(/products\/coconut\.data/);
   await page.getByRole("link", { name: "Coconut", exact: true }).hover();
   await prefetched;
-  await choose(page, "Português (Brasil)");
+  await choose(page, "Português");
   await page.getByRole("link", { name: "Coco", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Coco");
   await expect(page.getByRole("button", { name: "Adicionar ao carrinho" }).first()).toBeVisible();
@@ -114,7 +114,7 @@ test("a page prefetched before the switch still opens in the new language", asyn
 
 test("a missing page can be switched too", async ({ page }) => {
   await page.goto("/nope");
-  await choose(page, "Português (Brasil)");
+  await choose(page, "Português");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Página não encontrada");
 });
 

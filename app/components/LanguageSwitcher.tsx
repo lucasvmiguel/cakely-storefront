@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useRevalidator } from "react-router";
 import { useI18n } from "~/i18n";
 import { LOCALE_INFO, localeCookie, LOCALES, type Locale } from "~/i18n/locales";
+import { LocaleFlags } from "./LocaleFlags";
 
 /** Language menu in the navbar. Choosing one saves it in a cookie and reloads
  *  the page's data in that language, without a page load: the scroll position,
@@ -77,7 +78,10 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
               onClick={() => choose(l)}
               className="flex h-11 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-sm font-medium transition-colors hover:bg-lavender/60 aria-[current]:font-bold"
             >
-              {LOCALE_INFO[l].name}
+              <span className="flex items-center gap-3">
+                <LocaleFlags locale={l} />
+                {LOCALE_INFO[l].name}
+              </span>
               {l === locale && <Check className="size-4" aria-hidden="true" />}
             </button>
           </li>

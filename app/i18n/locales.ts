@@ -9,7 +9,7 @@ export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_INFO: Record<Locale, { name: string; short: string; htmlLang: string; ogLocale: string; dates: string }> = {
   en: { name: "English", short: "EN", htmlLang: "en-NL", ogLocale: "en_US", dates: "en-GB" },
   nl: { name: "Nederlands", short: "NL", htmlLang: "nl-NL", ogLocale: "nl_NL", dates: "nl-NL" },
-  "pt-BR": { name: "Português (Brasil)", short: "PT", htmlLang: "pt-BR", ogLocale: "pt_BR", dates: "pt-BR" },
+  "pt-BR": { name: "Português", short: "PT", htmlLang: "pt-BR", ogLocale: "pt_BR", dates: "pt-BR" },
 };
 
 const COOKIE = "cakely-locale";
