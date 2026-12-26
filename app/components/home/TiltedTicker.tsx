@@ -1,19 +1,18 @@
 // Peach ticker strip on a slight tilt, used between home page sections.
-import { home } from "~/content/site";
 import { Marquee } from "./kit";
 
 export function TiltedTicker({
   above = "var(--color-primary)",
   below = "var(--color-background)",
   overlap = false,
-  items = home.ticker(null),
+  items,
   duration = "30s",
   tilt = "down",
 }: {
   above?: string;
   below?: string;
   overlap?: boolean;
-  items?: string[];
+  items: string[];
   duration?: string;
   /** "down" rises to the right; "up" falls to the right and scrolls the other way. */
   tilt?: "down" | "up";

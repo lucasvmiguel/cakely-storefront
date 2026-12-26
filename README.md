@@ -19,9 +19,11 @@ A few things live in this repo instead:
 | What | Where |
 | --- | --- |
 | Product URL slugs (`/products/coconut`), flavour, jar weight for the €/kg line | `app/lib/catalog.ts` (`SKU_EXTRAS`, keyed by SKU) |
-| Home page copy (headline, tickers, birthday section, how it works), contact details, socials | `app/content/site.ts` |
-| FAQ | `app/content/faq.ts` |
-| Return policy, terms, privacy | `app/content/policies.ts` (Markdown) |
+| All page texts, including the home page copy (headline, tickers, birthday section, how it works) | `app/i18n/en.ts`, `nl.ts` and `pt-BR.ts` |
+| Dutch and Portuguese product names, descriptions and allergens | `app/i18n/products.server.ts` |
+| Contact details, socials | `app/content/site.ts` |
+| FAQ, in all three languages | `app/content/faq.ts` |
+| Return policy, terms, privacy (Markdown) | `app/content/policies.ts` (English), `policies.nl.ts`, `policies.pt-BR.ts` |
 | Marketing images | `public/images/` |
 
 **Adding a new product:**
@@ -29,7 +31,20 @@ A few things live in this repo instead:
 2. Give it a SKU.
 3. Optionally add the SKU to `SKU_EXTRAS` to get a nice URL slug, a flavour filter and the €/kg line. Without an entry, the product still appears, using Hostinger's slug.
 
+4. Add its Dutch and Portuguese texts to `app/i18n/products.server.ts`. Until then they show in English. See [Languages](#languages).
+
 **Birthday Special:** the home page's "Plan the party" section appears automatically once a product with SKU `1007` is in stock in the channel.
+
+## Languages
+
+The site is in English, Dutch and Brazilian Portuguese. Visitors switch with the flag button in the navbar.
+
+- **Which language a visitor gets:** the one they chose before, else the best match for their browser's languages, else English (`app/i18n/locales.ts`).
+- **Remembering the choice:** it's kept for a year in the `cakely-locale` cookie, renewed on every visit. The cookie is only set when someone picks a language.
+- **URLs are the same in every language.** Search engines therefore mostly see the English pages.
+- **Changing a text:** change it in all three language files. `npm run typecheck` fails if a text is missing from one of them, but it can't tell that a translation is out of date.
+- **Product texts** come from Hostinger in English. Translations in `app/i18n/products.server.ts` are looked up by the exact English text, so after an edit in Hostinger that text shows in English until its translation is updated.
+- **Always English:** the delivery date and birthday box notes on orders, product names in analytics, the Markdown twins, `/llms.txt`, the Merchant feed and `/manual-order`. Hostinger's order emails use the language set in Hostinger.
 
 ## Home page
 
@@ -161,6 +176,7 @@ npm run test:e2e   # end-to-end tests (first time: npx playwright install chromi
 - **`purchase.spec.ts`**: the whole purchase flow, from a product page to an order, and checks the order Hostinger would receive (items, address, delivery date, payment method, total). Also covers sale prices, discount codes, the €20 minimum, sold-out jars, missing details, the Thursday cutoff, refreshing mid-checkout, a basket changed in another tab, and a failed order. Tests tagged `@purchase` also run on a phone-sized screen.
 - **`analytics.spec.ts`**: what goes to Google Analytics, with and without cookie consent.
 - **`home.spec.ts`**: the birthday box builder (picking, the ten-cake limit, Surprise me, several boxes, flavours reaching the order) and the flavour carousel.
+- **`i18n.spec.ts`**: every page in all three languages, how the language is picked and remembered, and switching mid-checkout.
 - **`site.spec.ts`**: pages load, plus the sitemap, Merchant feed, Markdown twins and security fixes.
 
 They run in GitHub Actions on every pull request and push. If they fail, no Docker image is published, and the HTML report is attached to the run. To watch them in a browser locally, run `npx playwright test --ui`.

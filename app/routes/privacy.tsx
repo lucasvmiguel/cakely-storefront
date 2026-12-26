@@ -1,13 +1,16 @@
 import type { Route } from "./+types/privacy";
 import { PolicyPage, policyMeta } from "~/components/PolicyPage";
-import { policies } from "~/content/policies";
+import { getPolicy } from "~/content/policies.server";
+import { requestLocale } from "~/i18n/locales";
 
-const policy = policies["privacy"];
-
-export function meta({ matches }: Route.MetaArgs) {
-  return policyMeta(policy, matches);
+export function loader({ request }: Route.LoaderArgs) {
+  return getPolicy("privacy", requestLocale(request));
 }
 
-export default function Privacy() {
-  return <PolicyPage policy={policy} />;
+export function meta({ matches, loaderData }: Route.MetaArgs) {
+  return loaderData ? policyMeta(loaderData, matches) : [];
+}
+
+export default function Privacy({ loaderData }: Route.ComponentProps) {
+  return <PolicyPage policy={loaderData} />;
 }

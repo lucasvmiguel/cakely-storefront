@@ -4,6 +4,8 @@ import { Link, Navigate, useNavigate } from "react-router";
 import { Calendar } from "~/components/Calendar";
 import type { Route } from "./+types/checkout";
 import { track } from "~/lib/analytics";
+import { i18nFrom, useI18n } from "~/i18n";
+import type { CheckoutErrorKey } from "~/i18n/en";
 import { useCart } from "~/lib/cart";
 import { productImage, stopSkeleton } from "~/lib/images";
 import { birthdayOrderNote, clearBirthdayMixes, describeBoxes, useBirthdayMixes } from "~/lib/birthday-mix";
@@ -24,19 +26,20 @@ import {
   type Session,
   type ShippingOption,
 } from "~/lib/checkout";
-import { site } from "~/content/site";
 import { clearDraft, readDraft, saveDraft } from "~/lib/checkout-draft";
 import { MIN_ORDER_AMOUNT, PAYMENT_METHODS } from "~/lib/config";
 import { deliveryDates, formatDeliveryDate, fromIso, isValidDeliveryDate, toIso } from "~/lib/delivery";
-import { EUR, formatMoney } from "~/lib/money";
+import { EUR } from "~/lib/money";
 import { useRootData } from "~/lib/root-data";
 import { pageMeta, siteUrlFrom } from "~/lib/seo";
 
 export function meta({ matches }: Route.MetaArgs) {
+  const { locale, m } = i18nFrom(matches);
   return pageMeta({
     siteUrl: siteUrlFrom(matches),
-    title: "Checkout | Cakely",
-    description: "Complete your Cakely order.",
+    locale,
+    title: `${m.meta.checkout} | Cakely`,
+    description: m.meta.checkoutDescription,
     path: "/checkout",
     noindex: true,
   });
@@ -86,10 +89,11 @@ function Field({
   className = "",
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & { id: keyof Form; text: string; optional?: boolean }) {
+  const { m } = useI18n();
   return (
     <div className={className}>
       <label htmlFor={id} className={label}>
-        {text} {optional && <span className="font-normal text-muted-foreground">(optional)</span>}
+        {text} {optional && <span className="font-normal text-muted-foreground">{m.checkout.optional}</span>}
       </label>
       <input id={id} name={id} required={!optional} className={input} {...props} />
     </div>
@@ -109,6 +113,8 @@ function Section({ step, title, children }: { step: number; title: string; child
 }
 
 export default function Checkout() {
+  const { m, money, date } = useI18n();
+  const t = m.checkout;
   const root = useRootData();
   const { lines, ready, clear } = useCart();
   const navigate = useNavigate();
@@ -139,18 +145,21 @@ export default function Checkout() {
   const [options, setOptions] = useState<ShippingOption[]>([]);
   const [shippingOptionId, setShippingOptionId] = useState<string | null>(null);
   const [shippingStatus, setShippingStatus] = useState<"idle" | "loading">("idle");
-  const [shippingError, setShippingError] = useState<string | null>(null);
+  const [shippingError, setShippingError] = useState<CheckoutErrorKey | null>(null);
   const pickup = isPickup(options.find((o) => o.id === shippingOptionId));
   // Nothing is selected until the customer chooses, unless Hostinger has a default.
   const delivery = !!shippingOptionId && !pickup;
-  const [setupError, setSetupError] = useState<string | null>(null);
+  // Its texts that depend on that choice.
+  const dateTexts = t.date[pickup ? "pickup" : delivery ? "delivery" : "either"];
+  // Errors are kept as keys, so they follow a language switch.
+  const [setupError, setSetupError] = useState<CheckoutErrorKey | null>(null);
 
   const [code, setCode] = useState("");
   const [codeStatus, setCodeStatus] = useState<"idle" | "loading">("idle");
-  const [codeError, setCodeError] = useState<string | null>(null);
+  const [codeError, setCodeError] = useState<CheckoutErrorKey | null>(null);
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<CheckoutErrorKey | null>(null);
   const placed = useRef(false);
   const started = useRef(false);
   // The basket the Hostinger cart was created from. The basket syncs across
@@ -211,7 +220,7 @@ export default function Checkout() {
           try {
             cart = await setDiscountCodes(session, codes);
           } catch {
-            setCodeError("We couldn't apply your discount code again. Please enter it once more.");
+            setCodeError("codeReapply");
           }
         }
         setSession(session);
@@ -220,7 +229,7 @@ export default function Checkout() {
         setHCart(cart);
       } catch (e) {
         console.error(e);
-        setSetupError("We couldn't start the checkout. Please refresh the page or try again in a moment.");
+        setSetupError("setup");
       }
     })();
   });
@@ -251,7 +260,7 @@ export default function Checkout() {
     } catch (err) {
       console.error(err);
       setShippingOptionId(previous);
-      setShippingError("We couldn't change this right now. Please try again.");
+      setShippingError("shipping");
     } finally {
       setShippingStatus("idle");
     }
@@ -269,8 +278,8 @@ export default function Checkout() {
     } catch (err) {
       setCodeError(
         err instanceof CheckoutError && err.status === 404
-          ? "This code isn't valid."
-          : "We couldn't apply the code right now. Please try again.",
+          ? "codeInvalid"
+          : "codeApply",
       );
     } finally {
       setCodeStatus("idle");
@@ -283,7 +292,7 @@ export default function Checkout() {
     try {
       setHCart(await setDiscountCodes(session, appliedCodes.filter((x) => x !== c)));
     } catch {
-      setCodeError("We couldn't remove the code right now. Please try again.");
+      setCodeError("codeRemove");
     } finally {
       setCodeStatus("idle");
     }
@@ -293,22 +302,21 @@ export default function Checkout() {
     e.preventDefault();
     if (!session || updating || submitting) return;
     if (!shippingOptionId) {
-      setError("Please choose delivery or pickup.");
+      setError("chooseMethod");
       return;
     }
     if (linesKey !== cartLinesKey.current) {
-      setError("Your basket changed since you opened the checkout. Please refresh the page to check your order.");
+      setError("basketChanged");
       return;
     }
     if (!isValidDeliveryDate(deliveryDate)) {
-      setError(`Please choose a ${pickup ? "pickup" : "delivery"} date.`);
+      setError(pickup ? "pickupDate" : "deliveryDate");
       document.getElementById("delivery-date")?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      const deliveryLabel = formatDeliveryDate(deliveryDate);
       const address: Address = {
         // Hostinger joins first and last name into one "name" on the order, so
         // the full name goes in first_name.
@@ -326,8 +334,9 @@ export default function Checkout() {
       // Hostinger has no delivery-date or note field; the second address line
       // shows up on the order in the dashboard and in order emails. The
       // flavours chosen for Birthday Special boxes, if any, follow the date,
-      // kept short enough for an address line (lib/birthday-mix).
-      const deliveryNote = `${pickup ? "Pickup" : "Delivery"}: ${deliveryLabel}`;
+      // kept short enough for an address line (lib/birthday-mix). The bakery
+      // reads this, so it is in English whatever the customer's language.
+      const deliveryNote = `${pickup ? "Pickup" : "Delivery"}: ${formatDeliveryDate(deliveryDate)}`;
       const birthdayNote = birthdayOrderNote(
         birthdayMixes,
         birthdayQty,
@@ -359,7 +368,6 @@ export default function Checkout() {
         state: {
           orderId: order.id,
           email: form.email.trim(),
-          deliveryDate: deliveryLabel,
           deliveryIso: deliveryDate,
           pickup,
           total: cart.total,
@@ -369,8 +377,8 @@ export default function Checkout() {
       console.error(err);
       setError(
         err instanceof CheckoutError && err.code === "customer_information_missing"
-          ? "Please fill in all required fields."
-          : "We couldn't place your order. Please check your details and try again, or contact us if it keeps happening.",
+          ? "missing"
+          : "order",
       );
       setSubmitting(false);
     }
@@ -379,33 +387,33 @@ export default function Checkout() {
   return (
     <section className="container py-10 md:py-14">
       <Link to="/cart" className="text-sm text-muted-foreground hover:text-foreground hover:underline">
-        ← Back to basket
+        ← {t.back}
       </Link>
-      <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">Checkout</h1>
+      <h1 className="mt-3 text-4xl font-bold tracking-[-0.03em] md:text-5xl">{t.title}</h1>
 
       {setupError && (
         <p role="alert" className="mt-6 rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-          {setupError}
+          {t.errors[setupError]}
         </p>
       )}
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
         <form id="checkout" onSubmit={submit} className="space-y-6">
-          <Section step={1} title="Contact">
+          <Section step={1} title={t.contact}>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Field id="name" text="Full name" autoComplete="name" value={form.name} onChange={set("name")} className="sm:col-span-2" />
-              <Field id="email" text="Email" type="email" autoComplete="email" value={form.email} onChange={set("email")} />
-              <Field id="phone" text="Phone" type="tel" autoComplete="tel" placeholder="+31 6 12345678" value={form.phone} onChange={set("phone")} />
+              <Field id="name" text={t.name} autoComplete="name" value={form.name} onChange={set("name")} className="sm:col-span-2" />
+              <Field id="email" text={t.email} type="email" autoComplete="email" value={form.email} onChange={set("email")} />
+              <Field id="phone" text={t.phone} type="tel" autoComplete="tel" placeholder="+31 6 12345678" value={form.phone} onChange={set("phone")} />
             </div>
-            <p className="mt-3 text-xs text-muted-foreground">We'll use these to confirm your order and arrange the delivery or pickup.</p>
+            <p className="mt-3 text-xs text-muted-foreground">{t.contactNote}</p>
           </Section>
 
-          <Section step={2} title="Delivery or pickup">
+          <Section step={2} title={t.method}>
             {!options.length ? (
-              <p className="text-sm text-muted-foreground">{setupError ? "Not available right now." : "Loading the options…"}</p>
+              <p className="text-sm text-muted-foreground">{setupError ? t.methodsUnavailable : t.methodsLoading}</p>
             ) : (
               <fieldset className="space-y-2" disabled={updating || submitting}>
-                <legend className="sr-only">Delivery or pickup</legend>
+                <legend className="sr-only">{t.method}</legend>
                 {options.map((o) => (
                   <label
                     key={o.id}
@@ -421,15 +429,13 @@ export default function Checkout() {
                       className="mt-1 size-4 accent-primary"
                     />
                     <span className="flex-1">
-                      <span className="block font-medium">{o.name ?? "Delivery"}</span>
+                      <span className="block font-medium">{o.name ? (t.optionNames[o.name.trim().toLowerCase()] ?? o.name) : t.delivery}</span>
                       <span className="mt-1 block text-sm text-muted-foreground">
-                        {isPickup(o)
-                          ? `Collect your cakes ${site.pickupArea}. We'll send you the exact address and time.`
-                          : `We bring your cakes to your door in ${DELIVERY_CITY}.`}
+                        {isPickup(o) ? t.pickupNote : t.deliveryNote(DELIVERY_CITY)}
                       </span>
                     </span>
                     {o.amount != null && (
-                      <span className="text-sm font-medium">{o.amount === 0 ? "Free" : formatMoney(o.amount, currency)}</span>
+                      <span className="text-sm font-medium">{o.amount === 0 ? t.free : money(o.amount, currency)}</span>
                     )}
                   </label>
                 ))}
@@ -437,29 +443,29 @@ export default function Checkout() {
             )}
             {shippingError && (
               <p role="alert" className="mt-3 text-sm text-red-700">
-                {shippingError}
+                {t.errors[shippingError]}
               </p>
             )}
           </Section>
 
           {delivery && (
-            <Section step={3} title="Delivery address">
+            <Section step={3} title={t.address}>
               <div className="grid gap-4 sm:grid-cols-2">
-                <Field id="street" text="Street and house number" autoComplete="address-line1" value={form.street} onChange={set("street")} className="sm:col-span-2" />
-                <Field id="apartment" text="Apartment, floor, etc." optional autoComplete="address-line2" value={form.apartment} onChange={set("apartment")} className="sm:col-span-2" />
+                <Field id="street" text={t.street} autoComplete="address-line1" value={form.street} onChange={set("street")} className="sm:col-span-2" />
+                <Field id="apartment" text={t.apartment} optional autoComplete="address-line2" value={form.apartment} onChange={set("apartment")} className="sm:col-span-2" />
                 <Field
                   id="postalCode"
-                  text="Postal code"
+                  text={t.postalCode}
                   autoComplete="postal-code"
                   placeholder="1012 AB"
                   pattern="^\s*\d{4}\s?[A-Za-z]{2}\s*$"
-                  title="Dutch postal code, e.g. 1012 AB"
+                  title={t.postalCodeHint}
                   value={form.postalCode}
                   onChange={set("postalCode")}
                 />
                 <div>
                   <span id="city-label" className={label}>
-                    City
+                    {t.city}
                   </span>
                   <p
                     aria-labelledby="city-label"
@@ -469,19 +475,15 @@ export default function Checkout() {
                   </p>
                 </div>
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">We deliver exclusively in Amsterdam, Netherlands.</p>
+              <p className="mt-3 text-xs text-muted-foreground">{t.onlyAmsterdam}</p>
             </Section>
           )}
 
-          <Section step={delivery ? 4 : 3} title={pickup ? "Pickup date" : delivery ? "Delivery date" : "Date"}>
+          <Section step={delivery ? 4 : 3} title={dateTexts.title}>
             <fieldset id="delivery-date">
               <legend className="mb-3 flex items-center gap-2 text-sm text-muted-foreground">
                 <CalendarDays className="size-4" />
-                {pickup
-                  ? "You can pick up on Saturdays and Sundays."
-                  : delivery
-                    ? "We deliver on Saturdays and Sundays, between 9:00 and 20:00."
-                    : "Delivery and pickup are on Saturdays and Sundays."}
+                {dateTexts.days}
               </legend>
               <div className="grid items-start gap-4 sm:grid-cols-[minmax(0,320px)_1fr]">
                 <Calendar
@@ -500,41 +502,39 @@ export default function Checkout() {
                 <div className="rounded-2xl bg-background px-4 py-3 text-sm" aria-live="polite">
                   {deliveryDate ? (
                     <>
-                      <span className="block text-muted-foreground">Your {pickup ? "pickup " : delivery ? "delivery " : ""}date</span>
-                      <span className="mt-0.5 block font-semibold">{formatDeliveryDate(deliveryDate)}</span>
-                      <span className="mt-0.5 block text-muted-foreground">
-                        {pickup ? "We'll contact you with the address and time" : delivery && "between 9:00 and 20:00"}
-                      </span>
+                      <span className="block text-muted-foreground">{dateTexts.yours}</span>
+                      <span className="mt-0.5 block font-semibold">{date(deliveryDate)}</span>
+                      <span className="mt-0.5 block text-muted-foreground">{dateTexts.note}</span>
                     </>
                   ) : (
-                    <span className="text-muted-foreground">Pick one of the highlighted Saturdays or Sundays.</span>
+                    <span className="text-muted-foreground">{t.pickDate}</span>
                   )}
                 </div>
               </div>
               <p className="mt-3 text-xs text-muted-foreground">
-                Cakes are handmade to order: order by Wednesday for {pickup ? "pickup" : delivery ? "delivery" : "delivery or pickup"} the same weekend.
+                {dateTexts.cutoff}
               </p>
             </fieldset>
           </Section>
 
-          <Section step={delivery ? 5 : 4} title="Payment">
+          <Section step={delivery ? 5 : 4} title={t.payment}>
             <div className="space-y-2">
-              {PAYMENT_METHODS.map((m) => (
+              {PAYMENT_METHODS.map((method) => (
                 <label
-                  key={m.id}
-                  className={`flex cursor-pointer gap-3 rounded-2xl border-2 bg-background p-4 ${paymentId === m.id ? "border-primary" : "border-transparent"}`}
+                  key={method.id}
+                  className={`flex cursor-pointer gap-3 rounded-2xl border-2 bg-background p-4 ${paymentId === method.id ? "border-primary" : "border-transparent"}`}
                 >
                   <input
                     type="radio"
                     name="payment"
-                    value={m.id}
-                    checked={paymentId === m.id}
-                    onChange={() => setPaymentId(m.id)}
+                    value={method.id}
+                    checked={paymentId === method.id}
+                    onChange={() => setPaymentId(method.id)}
                     className="mt-1 size-4 accent-primary"
                   />
                   <span>
-                    <span className="block font-medium">{m.title}</span>
-                    <span className="mt-1 block text-sm text-muted-foreground">{m.description}</span>
+                    <span className="block font-medium">{method.title}</span>
+                    <span className="mt-1 block text-sm text-muted-foreground">{t.paymentMethods[method.title] ?? method.description}</span>
                   </span>
                 </label>
               ))}
@@ -550,17 +550,17 @@ export default function Checkout() {
               className="mt-0.5 size-4 accent-primary"
             />
             <span className="text-muted-foreground">
-              I agree to the{" "}
+              {t.agree}{" "}
               <Link to="/terms" target="_blank" className="underline underline-offset-2">
-                Terms of Service
+                {m.nav.terms}
               </Link>
-              ,{" "}
+              {t.agreeComma}{" "}
               <Link to="/privacy" target="_blank" className="underline underline-offset-2">
-                Privacy Policy
+                {m.nav.privacy}
               </Link>{" "}
-              and{" "}
+              {t.and}{" "}
               <Link to="/return-policy" target="_blank" className="underline underline-offset-2">
-                Return Policy
+                {m.nav.returnPolicy}
               </Link>
               .
             </span>
@@ -568,7 +568,7 @@ export default function Checkout() {
 
           {error && (
             <p role="alert" className="rounded-md bg-red-50 px-4 py-3 text-sm text-red-700">
-              {error}
+              {t.errors[error]}
             </p>
           )}
 
@@ -578,12 +578,12 @@ export default function Checkout() {
             disabled={!session || updating || submitting}
             className="inline-flex h-12 w-full items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 lg:hidden"
           >
-            {submitting ? "Placing your order…" : total != null && shippingOptionId ? `Place order · ${formatMoney(total, currency)}` : "Place order"}
+            {submitting ? t.placing : total != null && shippingOptionId ? `${t.place} · ${money(total, currency)}` : t.place}
           </button>
         </form>
 
         <aside className="theme-accent h-fit space-y-4 rounded-3xl bg-lavender/60 p-6 lg:sticky lg:top-24">
-          <h2 className="text-xl font-bold">Order Summary</h2>
+          <h2 className="text-xl font-bold">{m.cart.summary}</h2>
           <ul className="space-y-3">
             {items.map(({ line, product: p }) => (
               <li key={line.variantId} className="flex items-center gap-3">
@@ -592,28 +592,28 @@ export default function Checkout() {
                 </div>
                 <div className="flex-1 text-sm">
                   <p className="font-semibold">{p.title}</p>
-                  <p className="text-muted-foreground">Qty {line.quantity}</p>
+                  <p className="text-muted-foreground">{t.quantity(line.quantity)}</p>
                   {p.slug === BIRTHDAY_SLUG &&
-                    describeBoxes(birthdayMixes, line.quantity, root?.products ?? []).map((d) => (
+                    describeBoxes(birthdayMixes, line.quantity, root?.products ?? [], m.boxes).map((d) => (
                       <p key={d} className="text-xs text-muted-foreground">
                         {d}
                       </p>
                     ))}
                 </div>
-                <span className="text-sm font-medium">{formatMoney(effectivePrice(p) * line.quantity, p.currency)}</span>
+                <span className="text-sm font-medium">{money(effectivePrice(p) * line.quantity, p.currency)}</span>
               </li>
             ))}
           </ul>
 
           <form onSubmit={applyCode} className="flex gap-2 border-t border-primary/10 pt-4">
             <label htmlFor="discount" className="sr-only">
-              Discount code
+              {t.discountCode}
             </label>
             <input
               id="discount"
               value={code}
               onChange={(e) => setCode(e.target.value)}
-              placeholder="Discount code"
+              placeholder={t.discountCode}
               autoComplete="off"
               className={`${input} h-10 uppercase placeholder:normal-case`}
             />
@@ -622,16 +622,16 @@ export default function Checkout() {
               disabled={!session || !code.trim() || updating || submitting}
               className="h-10 shrink-0 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
             >
-              {codeStatus === "loading" ? "…" : "Apply"}
+              {codeStatus === "loading" ? "…" : t.apply}
             </button>
           </form>
-          {codeError && <p className="-mt-2 text-sm text-red-700">{codeError}</p>}
+          {codeError && <p className="-mt-2 text-sm text-red-700">{t.errors[codeError]}</p>}
           {appliedCodes.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {appliedCodes.map((c) => (
                 <span key={c} className="inline-flex items-center gap-1.5 rounded-full bg-peach px-3 py-1 text-xs font-semibold">
                   <Tag className="size-3" /> {c}
-                  <button type="button" onClick={() => removeCode(c)} aria-label={`Remove code ${c}`} className="opacity-60 hover:opacity-100">
+                  <button type="button" onClick={() => removeCode(c)} aria-label={t.removeCode(c)} className="opacity-60 hover:opacity-100">
                     <X className="size-3" />
                   </button>
                 </span>
@@ -641,28 +641,27 @@ export default function Checkout() {
 
           <dl className="space-y-2 border-t border-primary/10 pt-4 text-sm">
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">Subtotal</dt>
-              <dd>{formatMoney(subtotal, currency)}</dd>
+              <dt className="text-muted-foreground">{m.cart.subtotal}</dt>
+              <dd>{money(subtotal, currency)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-muted-foreground">{pickup ? "Pickup" : delivery ? "Delivery" : "Delivery or pickup"}</dt>
-              <dd>{shipping == null ? "…" : !shippingOptionId ? "Not chosen yet" : shipping === 0 ? "Free" : formatMoney(shipping, currency)}</dd>
+              <dt className="text-muted-foreground">{pickup ? t.pickup : delivery ? t.delivery : t.method}</dt>
+              <dd>{shipping == null ? "…" : !shippingOptionId ? t.notChosen : shipping === 0 ? t.free : money(shipping, currency)}</dd>
             </div>
             {discount > 0 && (
               <div className="flex justify-between text-green-700">
-                <dt>Discount</dt>
-                <dd>−{formatMoney(discount, currency)}</dd>
+                <dt>{t.discount}</dt>
+                <dd>−{money(discount, currency)}</dd>
               </div>
             )}
           </dl>
           <div className="flex justify-between border-t border-primary/10 pt-4 text-lg font-semibold">
-            <span>Total</span>
-            <span>{total == null ? "…" : formatMoney(total, currency)}</span>
+            <span>{m.cart.total}</span>
+            <span>{total == null ? "…" : money(total, currency)}</span>
           </div>
           {deliveryDate && (
             <p className="flex items-center gap-2 rounded-2xl bg-background px-4 py-3 text-sm">
-              <CalendarDays className="size-4 shrink-0" /> {pickup ? "Pickup on " : delivery ? "Delivery on " : ""}
-              {formatDeliveryDate(deliveryDate)}
+              <CalendarDays className="size-4 shrink-0" /> {dateTexts.on(date(deliveryDate))}
             </p>
           )}
 
@@ -672,10 +671,10 @@ export default function Checkout() {
             disabled={!session || updating || submitting}
             className="hidden h-12 w-full items-center justify-center rounded-full bg-primary px-6 font-semibold text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50 lg:inline-flex"
           >
-            {submitting ? "Placing your order…" : "Place order"}
+            {submitting ? t.placing : t.place}
           </button>
           <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
-            <Lock className="size-3" /> Your order is processed securely
+            <Lock className="size-3" /> {t.secure}
           </p>
         </aside>
       </div>

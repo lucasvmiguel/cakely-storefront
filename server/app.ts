@@ -14,6 +14,13 @@ app.use((req, _res, next) => {
   next();
 });
 
+// Pages depend on the visitor's language (app/i18n/locales.ts), so a cache must
+// not hand one visitor's copy to another, or an old one after they switch.
+app.use((_req, res, next) => {
+  res.vary("Accept-Language, Cookie");
+  next();
+});
+
 app.use(
   createRequestHandler({
     build: () => import("virtual:react-router/server-build"),

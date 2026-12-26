@@ -1,5 +1,6 @@
 // Legal pages, written in Markdown. The same source renders the HTML page and
-// the machine-readable .md version.
+// the machine-readable .md version. Translations are in policies.nl.ts and
+// policies.pt-BR.ts; the .md version is English only.
 
 export type Policy = {
   slug: string;
@@ -14,6 +15,9 @@ export type Policy = {
   body: string;
   related?: { label: string; slug: string }[];
 };
+
+/** The parts of a policy that are translated. */
+export type PolicyText = Pick<Policy, "title" | "metaTitle" | "description" | "heading" | "lastUpdated" | "body">;
 
 const returnPolicy: Policy = {
   slug: "return-policy",

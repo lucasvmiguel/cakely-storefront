@@ -1,10 +1,12 @@
 import { Star } from "lucide-react";
+import { useI18n } from "~/i18n";
 import { GoogleIcon } from "~/components/icons";
 import type { GoogleReviews as Data } from "~/lib/google-reviews.server";
 
 function Stars({ rating, className = "size-4" }: { rating: number; className?: string }) {
+  const { m } = useI18n();
   return (
-    <span className="flex gap-0.5" role="img" aria-label={`${rating} out of 5 stars`}>
+    <span className="flex gap-0.5" role="img" aria-label={m.reviews.stars(rating)}>
       {[1, 2, 3, 4, 5].map((i) => (
         <Star
           key={i}
@@ -18,12 +20,13 @@ function Stars({ rating, className = "size-4" }: { rating: number; className?: s
 
 /** Homepage section with the Google Business Profile rating and latest reviews. */
 export function GoogleReviews({ data }: { data: Data }) {
+  const { locale, m } = useI18n();
   return (
     <section className="container">
       <div className="mb-8 flex flex-col items-center gap-4 text-center md:flex-row md:items-end md:justify-between md:text-left">
         <div>
-          <p className="text-sm text-muted-foreground">What Amsterdam says</p>
-          <h2 className="text-3xl font-bold md:text-4xl">Loved by cake lovers</h2>
+          <p className="text-sm text-muted-foreground">{m.reviews.eyebrow}</p>
+          <h2 className="text-3xl font-bold md:text-4xl">{m.reviews.title}</h2>
         </div>
         <a
           href={data.mapsUrl}
@@ -34,11 +37,11 @@ export function GoogleReviews({ data }: { data: Data }) {
           <GoogleIcon className="size-6" />
           <span className="text-left">
             <span className="flex items-center gap-2">
-              <span className="text-xl font-semibold">{data.rating.toFixed(1)}</span>
+              <span className="text-xl font-semibold">{data.rating.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
               <Stars rating={data.rating} />
             </span>
             <span className="block text-xs text-muted-foreground">
-              Based on {data.count} Google {data.count === 1 ? "review" : "reviews"}
+              {m.reviews.basedOn(data.count)}
             </span>
           </span>
         </a>
@@ -89,7 +92,7 @@ export function GoogleReviews({ data }: { data: Data }) {
           rel="noreferrer"
           className="rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
         >
-          Read all reviews on Google
+          {m.reviews.readAll}
         </a>
         <a
           href={data.writeReviewUrl}
@@ -97,7 +100,7 @@ export function GoogleReviews({ data }: { data: Data }) {
           rel="noreferrer"
           className="rounded-md border border-primary px-6 py-3 text-sm font-semibold transition-colors hover:bg-muted"
         >
-          Write a review
+          {m.reviews.write}
         </a>
       </div>
     </section>

@@ -1,12 +1,16 @@
 import { faq } from "~/content/faq";
 import { policies } from "~/content/policies";
-import { home, site } from "~/content/site";
+import { site } from "~/content/site";
+import { en } from "~/i18n/en";
 import { BIRTHDAY_SLUG, effectivePrice, htmlToText, type Product } from "./catalog";
 import { formatMoney } from "./money";
 import { absolute } from "./seo";
 
 // Machine-readable (Markdown) versions of every public page, for LLMs and AI
-// tools. Served at the page URL + ".md" (e.g. /products/coconut.md).
+// tools. Served at the page URL + ".md" (e.g. /products/coconut.md), always in
+// English.
+
+const { home } = en;
 
 function productSummary(siteUrl: string, p: Product) {
   return [

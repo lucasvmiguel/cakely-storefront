@@ -1,5 +1,6 @@
 import type { MetaDescriptor } from "react-router";
 import { DEFAULT_SITE_URL } from "./config";
+import { LOCALE_INFO, type Locale } from "~/i18n/locales";
 import { site } from "~/content/site";
 
 type Match = { id: string; loaderData?: unknown } | undefined;
@@ -18,6 +19,7 @@ export function absolute(siteUrl: string, pathOrUrl: string) {
 
 export function pageMeta(opts: {
   siteUrl: string;
+  locale: Locale;
   title: string;
   description: string;
   path: string;
@@ -40,7 +42,7 @@ export function pageMeta(opts: {
     { property: "og:description", content: opts.description },
     { property: "og:url", content: url },
     { property: "og:image", content: image },
-    { property: "og:locale", content: "en_US" },
+    { property: "og:locale", content: LOCALE_INFO[opts.locale].ogLocale },
     { name: "twitter:card", content: "summary_large_image" },
     { name: "twitter:title", content: opts.title },
     { name: "twitter:description", content: opts.description },

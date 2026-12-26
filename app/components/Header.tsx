@@ -1,8 +1,10 @@
 import { Menu, Search, ShoppingCart, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useLocation, useMatches } from "react-router";
+import { useI18n } from "~/i18n";
 import { site } from "~/content/site";
 import { useCart } from "~/lib/cart";
+import { LanguageSwitcher } from "./LanguageSwitcher";
 
 const iconButton =
   "inline-flex size-9 items-center justify-center rounded-md transition-colors hover:bg-current/10";
@@ -36,6 +38,7 @@ function useScrolled(threshold = 24) {
 
 export function Header() {
   const [open, setOpen] = useState(false);
+  const { m } = useI18n();
   const { count } = useCart();
   const location = useLocation();
   const tone = useHeroTone();
@@ -71,13 +74,13 @@ export function Header() {
               : "h-16"
           }`}
         >
-          <button type="button" className={iconButton} aria-label="Open menu" aria-expanded={open} onClick={() => setOpen(true)}>
+          <button type="button" className={iconButton} aria-label={m.nav.openMenu} aria-expanded={open} onClick={() => setOpen(true)}>
             <Menu className="size-5" />
           </button>
 
           <Link
             to="/"
-            aria-label="Cakely home"
+            aria-label={m.nav.logo}
             className="absolute left-14 top-1/2 flex h-14 -translate-y-1/2 items-center overflow-hidden sm:left-1/2 sm:-translate-x-1/2"
           >
             <img
@@ -85,15 +88,16 @@ export function Header() {
               alt="Cakely"
               width={144}
               height={144}
-              className="logo-on-dark h-36 w-auto max-w-none sm:h-44"
+              className="logo-on-dark h-36 w-auto max-w-none max-[359px]:h-28 sm:h-44"
             />
           </Link>
 
           <div className="flex items-center gap-1">
-            <Link to="/search" className={iconButton} aria-label="Search">
+            <LanguageSwitcher className={iconButton} />
+            <Link to="/search" className={iconButton} aria-label={m.nav.search}>
               <Search className="size-5" />
             </Link>
-            <Link to="/cart" className={`${iconButton} relative`} aria-label={`Basket, ${count} items`}>
+            <Link to="/cart" className={`${iconButton} relative`} aria-label={m.nav.basket(count)}>
               <ShoppingCart className="size-5" />
               {count > 0 && (
                 <span className="absolute -right-0.5 -top-0.5 flex min-w-4.5 items-center justify-center rounded-full bg-peach px-1 text-[10px] font-semibold leading-4.5 text-primary">
@@ -112,14 +116,14 @@ export function Header() {
         aria-hidden="true"
       />
       <nav
-        aria-label="Main menu"
+        aria-label={m.nav.mainMenu}
         aria-hidden={!open}
         inert={!open}
         className={`fixed inset-y-0 left-0 z-[70] flex w-72 flex-col bg-primary text-peach shadow-lg transition-transform duration-300 sm:w-80 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <button type="button" className={`${iconButton} absolute right-3 top-3 size-8 opacity-70 hover:opacity-100`} aria-label="Close menu" onClick={() => setOpen(false)}>
+        <button type="button" className={`${iconButton} absolute right-3 top-3 size-8 opacity-70 hover:opacity-100`} aria-label={m.nav.closeMenu} onClick={() => setOpen(false)}>
           <X className="size-4" />
         </button>
         <div className="flex h-28 items-center justify-center overflow-hidden">
@@ -128,24 +132,24 @@ export function Header() {
         <ul className="border-b border-white/10 px-4 py-2">
           <li>
             <NavLink to="/" className="block rounded-md px-2 py-2 text-sm font-medium hover:bg-white/10">
-              Home
+              {m.nav.home}
             </NavLink>
           </li>
           <li>
             <NavLink to="/search" className="block rounded-md px-2 py-2 text-sm font-medium hover:bg-white/10">
-              Shop all cakes
+              {m.nav.shop}
             </NavLink>
           </li>
         </ul>
         <ul className="border-b border-white/10 px-4 py-2">
           <li>
             <NavLink to="/return-policy" className="block rounded-md px-2 py-2 text-sm font-semibold hover:bg-white/10">
-              Return Policy
+              {m.nav.returnPolicy}
             </NavLink>
           </li>
           <li>
             <NavLink to="/faq" className="block rounded-md px-2 py-2 text-sm font-semibold hover:bg-white/10">
-              FAQ
+              {m.nav.faq}
             </NavLink>
           </li>
         </ul>
