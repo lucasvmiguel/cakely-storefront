@@ -8,9 +8,9 @@ export const policiesPtBR: Record<string, PolicyText> = {
     title: "Política de devolução",
     metaTitle: "Política de devolução",
     description:
-      "Conheça a política de devolução e reembolso da Cakely para nossos minibolos frescos, de acordo com a legislação holandesa e europeia de defesa do consumidor",
+      "Conheça a política de devolução e reembolso da Cakely para nossos bolos de pote frescos, de acordo com a legislação holandesa e europeia de defesa do consumidor",
     heading: "Política de devolução e reembolso",
-    body: `Na Cakely, cada minibolo é assado na hora, sob encomenda, com amor e cuidado. Como nossos produtos são alimentos perecíveis, aplicam-se regras específicas às devoluções segundo a legislação holandesa e europeia de defesa do consumidor.
+    body: `Na Cakely, cada bolo de pote é assado na hora, sob encomenda, com amor e cuidado. Como nossos produtos são alimentos perecíveis, aplicam-se regras específicas às devoluções segundo a legislação holandesa e europeia de defesa do consumidor.
 
 **Sem direito de arrependimento para nossos bolos**
 

@@ -6,7 +6,7 @@ import type { Messages } from "./en";
 export const ptBR: Messages = {
   site: {
     description:
-      "A Cakely é uma confeitaria artesanal em Amsterdã que faz minibolos em camadas, fresquinhos e entregues na sua porta.",
+      "A Cakely é uma confeitaria artesanal em Amsterdã que faz bolos de pote em camadas, fresquinhos e entregues na sua porta.",
     supportHours: "Seg. a sex., das 9h às 17h",
     address: "Amsterdã, Holanda do Norte",
   },
@@ -14,7 +14,7 @@ export const ptBR: Messages = {
     home: "Cakely | Bolos artesanais em Amsterdã",
     search: "Todos os bolos",
     searchFor: (q) => `Resultados da busca por “${q}”`,
-    searchDescription: "Conheça todos os minibolos da Cakely: feitos à mão em Amsterdã e entregues na sua porta.",
+    searchDescription: "Conheça todos os bolos de pote da Cakely: feitos à mão em Amsterdã e entregues na sua porta.",
     cart: "Carrinho",
     cartDescription: "Confira os bolos no seu carrinho e finalize a compra com segurança.",
     checkout: "Finalizar compra",
@@ -270,7 +270,7 @@ export const ptBR: Messages = {
   home: {
     eyebrow: "Feito à mão em Amsterdã",
     headline: ["Bolo bom de verdade.", "Nada de bolo comum."],
-    headlineNote: "Minibolos premium, entregues em Amsterdã.",
+    headlineNote: "Bolos de pote premium, entregues em Amsterdã.",
     plan: {
       lead: "O plano deste fim de semana:",
       words: ["aniversário", "noite de filme", "brunch de domingo", "jantar a dois", "só porque sim"],
@@ -294,14 +294,14 @@ export const ptBR: Messages = {
       next: "Próximo bolo",
       orAll: "ou todos eles",
       cantChoose: "Não consegue escolher? Leve dez.",
-      birthday: (price) => `O Especial de Aniversário: 10 minibolos de sabores variados, ${price}.`,
+      birthday: (price) => `O Especial de Aniversário: 10 bolos de pote de sabores variados, ${price}.`,
       seeBox: "Ver a caixa da festa",
     },
     birthday: {
       eyebrow: "Especial de Aniversário",
       bestSeller: "nosso mais vendido",
       title: ["Planeje a festa.", "Escolha os dez."],
-      body: (price) => `Dez minibolos artesanais em uma caixa por ${price}, feitos para compartilhar.`,
+      body: (price) => `Dez bolos de pote artesanais em uma caixa por ${price}, feitos para compartilhar.`,
       picked: "escolhidos",
       flavoursLabel: "Sabores para sua caixa de aniversário",
       inBox: (n) => `${n} na sua caixa`,
@@ -319,7 +319,7 @@ export const ptBR: Messages = {
     howTo: {
       title: "Como funciona.",
       steps: [
-        { title: "Escolha seus bolos", body: "Combine os sabores como quiser. O pedido mínimo é de €\u00a020: quatro minibolos ou um Especial de Aniversário." },
+        { title: "Escolha seus bolos", body: "Combine os sabores como quiser. O pedido mínimo é de €\u00a020: quatro bolos de pote ou um Especial de Aniversário." },
         { title: "Escolha sábado ou domingo", body: "Peça até quarta-feira à noite e receba neste fim de semana. Depois disso, a entrega fica para o próximo." },
         { title: "Levamos até a sua porta", body: `Assados sob encomenda e entregues em toda Amsterdã, por ${formatMoney(site.shippingPrice, EUR, "pt-BR")}.` },
       ],
