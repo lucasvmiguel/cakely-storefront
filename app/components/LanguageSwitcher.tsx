@@ -1,4 +1,4 @@
-import { Check, Globe } from "lucide-react";
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useRevalidator } from "react-router";
 import { useI18n } from "~/i18n";
@@ -58,10 +58,11 @@ export function LanguageSwitcher({ className = "" }: { className?: string }) {
         aria-controls="language-menu"
         aria-busy={state === "loading"}
         onClick={() => setOpen((o) => !o)}
-        className={`${className} !w-auto gap-1 px-2 text-sm font-semibold`}
+        className={`${className} !w-auto gap-1.5 px-2 text-sm font-semibold`}
       >
-        <Globe className="size-5" aria-hidden="true" />
-        {LOCALE_INFO[locale].short}
+        <LocaleFlags locale={locale} />
+        {/* The narrowest phones only have room for the flag. */}
+        <span className="max-[359px]:hidden">{LOCALE_INFO[locale].short}</span>
       </button>
       <ul
         id="language-menu"

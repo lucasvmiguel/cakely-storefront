@@ -37,7 +37,7 @@ A few things live in this repo instead:
 
 ## Languages
 
-The site is in English, Dutch and Brazilian Portuguese. Visitors switch with the globe button in the navbar.
+The site is in English, Dutch and Brazilian Portuguese. Visitors switch with the flag button in the navbar.
 
 - **Which language a visitor gets:** the one they chose before, else the best match for their browser's languages, else English (`app/i18n/locales.ts`).
 - **Remembering the choice:** it's kept for a year in the `cakely-locale` cookie, renewed on every visit. The cookie is only set when someone picks a language.
